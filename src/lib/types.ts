@@ -73,6 +73,8 @@ export interface SignupDetailInfo {
   voice_part_ids: string[]; allowed_area_ids: string[]; location_check: boolean;
   venue_lat: number | null; venue_lng: number | null; radius_m: number; opened_at: string | null; entries: number;
   rotating_qr: boolean; rotation_seconds: number;
+  /** Set to "Track across several days": people are matched across dates (see the sign-up grid). */
+  multi_day: boolean;
 }
 export interface SignupQrPayload { code: string; seconds_left: number; rotation_seconds: number; title: string; entries: number }
 export interface SignupEntry {
@@ -100,7 +102,7 @@ export interface JoinInfo {
   voices: { id: string; name: string }[];
 }
 export type JoinResult =
-  | { status: 'created' | 'already'; title: string }
+  | { status: 'created' | 'already' | 'pending'; title: string; day?: string }
   | { status: 'similar'; match: string };
 
 /** Someone who works on an event or sign-up list: its managers first, then the registrars and reviewers given it. */
@@ -177,3 +179,29 @@ export interface PersonHistory {
   trackers: { event: string; list: string; removed: boolean; dates: number; ticks: number; marks: { on_date: string; title: string | null; marked_at: string }[] }[];
 }
 export interface AuditFilter { q?: string; action?: string; from?: string; to?: string; limit?: number }
+
+// ---- Staff "Add person" on a sign-up list ----
+export interface SignupPersonHit extends PersonCard { on_list: boolean; why?: string }
+export type SignupAddResult =
+  | { status: 'similar'; matches: SignupPersonHit[] }
+  | { status: 'already'; person_id: string; entry_id: string }
+  | { status: 'added'; person_id: string; entry_id: string; created: boolean };
+
+// ---- Multi-day sign-ups ----
+export interface SignupDay { id: string; day: string; is_open: boolean; present: number; pending: number }
+export interface SignupGridRow {
+  id: string; display_name: string; full_name: string; area: string | null; district: string | null; voice_part: string | null;
+  contact: string | null; person_id: string | null; status: 'new' | 'matched' | 'pending' | 'separate';
+  source: 'public' | 'staff' | 'paste'; created_at: string;
+  /** day id -> the time they were marked */
+  marks: Record<string, string>;
+}
+export interface SignupGrid { days: SignupDay[]; rows: SignupGridRow[] }
+export interface ReviewCard {
+  id: string; display_name: string; full_name: string; title_id: string | null; title_specify: string | null;
+  area_id: string | null; area: string | null; district_group_id: string | null; district: string | null;
+  voice_part_id: string | null; voice_part: string | null; contact: string | null; person_id: string | null;
+  created_at: string; days: string[];
+}
+export interface ReviewItem { entry: ReviewCard; existing: ReviewCard | null; reason: string }
+export type ReviewPick = Partial<Record<'name' | 'title' | 'contact' | 'area' | 'district' | 'voice', 'existing' | 'pending'>>;

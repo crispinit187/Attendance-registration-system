@@ -15,6 +15,8 @@ export function StaffTop() {
   );
 }
 
+/** Everyone who can add a person to a sign-up list by hand: admins, event managers, list managers and registrars. */
+export const useCanAddPerson = () => ['admin', 'manager', 'list_manager', 'registrar'].includes(useAuth().account?.role ?? '');
 /** Admins only (turning entries into people, deleting entries for good). */
 export const useIsAdmin = () => useAuth().account?.role === 'admin';
 /** Admins and event managers: settings, open and close, contact numbers, restore and export. */

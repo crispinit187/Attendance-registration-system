@@ -155,7 +155,7 @@ export function Login() {
           <p className="auth-sub">{sub}</p>
         </div>
         {!verifying && (
-          <div className="tabs" role="tablist" data-at={mode === 'up' ? 'up' : 'in'}>
+          <div className="tabs" role="tablist" style={{ ['--i' as string]: mode === 'up' ? 1 : 0, ['--n' as string]: 2 }}>
             <button role="tab" aria-selected={mode !== 'up'} className={mode !== 'up' ? 'on' : ''} onClick={() => go('in')} type="button">Sign in</button>
             <button role="tab" aria-selected={mode === 'up'} className={mode === 'up' ? 'on' : ''} onClick={() => go('up')} type="button">Create account</button>
           </div>

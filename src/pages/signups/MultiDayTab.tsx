@@ -1,0 +1,291 @@
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import { errMsg, fmtDay, fmtTime } from '../../lib/format';
+import type { ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDetailInfo, SignupGrid, SignupGridRow } from '../../lib/types';
+import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Rows that count: waiting-for-review sign-ups are shown but never counted as present. */
+export const confirmedRows = (g: SignupGrid) => g.rows.filter((r) => r.status !== 'pending');
+
+export function useSignupGrid(listId: string) {
+  return useQuery({ queryKey: ['signup-grid', listId], queryFn: () => api.signupGrid(listId), enabled: Boolean(listId), refetchInterval: 8_000 });
+}
+
+/** People down, days across. Staff open and close each day; each tick shows the time the person was marked. */
+export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canManage: boolean }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useSignupGrid(list.id);
+  const [fq, setFq] = useState('');
+  const [showWaiting, setShowWaiting] = useState(true);
+  const [newDay, setNewDay] = useState(today());
+  const [unmark, setUnmark] = useState<{ row: SignupGridRow; day: SignupDay } | null>(null);
+  const [removing, setRemoving] = useState<SignupDay | null>(null);
+  const [busy, setBusy] = useState('');
+  const g = q.data;
+  const reload = () => { void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-review'] }); };
+  const run = async (key: string, f: () => Promise<unknown>, ok?: string) => {
+    setBusy(key);
+    try { await f(); if (ok) toast(ok); reload(); } catch (e) { toast(errMsg(e)); } finally { setBusy(''); }
+  };
+
+  const confirmed = useMemo(() => (g ? confirmedRows(g) : []), [g]);
+  const stats = useMemo(() => {
+    if (!g) return null;
+    const days = g.days.length;
+    const total = g.days.reduce((n, d) => n + d.present, 0);
+    const every = days > 0 ? confirmed.filter((r) => g.days.every((d) => r.marks[d.id])).length : 0;
+    return { people: confirmed.length, days, avg: days ? Math.round((total / days) * 10) / 10 : 0, every, waiting: g.rows.length - confirmed.length };
+  }, [g, confirmed]);
+
+  if (q.isLoading) return <Loading />;
+  if (q.error || !g || !stats) return <Alert>{errMsg(q.error ?? 'Could not load the days.')}</Alert>;
+  const shown = g.rows.filter((r) => (showWaiting || r.status !== 'pending') && (!fq || r.display_name.toLowerCase().includes(fq.toLowerCase())));
+  const peak = Math.max(1, ...g.days.map((d) => d.present));
+  const dayLocked = (d: SignupDay) => !canManage && !d.is_open;
+
+  return (
+    <div className="stack">
+      <div className="card stack" style={{ gap: 12 }}>
+        <div className="row between">
+          <h3 style={{ margin: 0 }}>Days</h3>
+          {canManage && (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" type="date" value={newDay} onChange={(e) => setNewDay(e.target.value)} style={{ width: 'auto' }} aria-label="Date to add" />
+              <button className="btn primary" disabled={!newDay || busy === 'add'} onClick={() => void run('add', () => api.signupDayAdd(list.id, newDay), 'Day added.')}><Icon name="plus" size={16} />Add day</button>
+            </div>
+          )}
+        </div>
+        {g.days.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>{canManage ? 'No days yet. Add the first date, then open it so people can sign up.' : 'No days yet. A manager adds the dates.'}</p>
+        ) : (
+          <div className="stack" style={{ gap: 8 }}>
+            {g.days.map((d) => (
+              <div className="item" key={d.id}>
+                <div className="grow">
+                  <b>{fmtDay(d.day, true)}</b>
+                  <div className="muted small">{d.present} present{d.pending ? ` · ${d.pending} waiting for review` : ''}</div>
+                </div>
+                <Badge kind={d.is_open ? 'ok' : ''}>{d.is_open ? 'Open' : 'Closed'}</Badge>
+                {canManage && (
+                  <>
+                    <button className={`btn small ${d.is_open ? 'danger' : 'primary'}`} disabled={busy === d.id}
+                      onClick={() => void run(d.id, () => api.signupDayOpen(d.id, !d.is_open), d.is_open ? 'Day closed.' : 'Day open. The QR code and link now sign people in for it.')}>
+                      {d.is_open ? 'Close' : 'Open'}
+                    </button>
+                    {d.present + d.pending === 0 && <button className="btn small ghost" onClick={() => setRemoving(d)}>Remove</button>}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="muted small" style={{ margin: 0 }}>The QR code and link sign people in for the open day. When no day is open they show a “closed” message.</p>
+      </div>
+
+      {g.days.length > 0 && (
+        <div className="card stack" style={{ gap: 12 }}>
+          <h3 style={{ margin: 0 }}>At a glance</h3>
+          <div className="statrow">
+            <div className="stat"><b>{stats.people}</b><span>people</span></div>
+            <div className="stat"><b>{stats.avg}</b><span>average per day</span></div>
+            <div className="stat"><b>{stats.every}</b><span>came every day</span></div>
+            <div className="stat"><b>{stats.waiting}</b><span>waiting for review</span></div>
+          </div>
+          <div className="mdbars">
+            {g.days.map((d) => (
+              <div className="mdbar" key={d.id}>
+                <span>{fmtDay(d.day)}</span>
+                <div className="track"><div className="fill" style={{ width: `${(d.present / peak) * 100}%` }} /></div>
+                <b>{d.present}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="row between" style={{ marginBottom: 10 }}>
+          <h3 style={{ margin: 0 }}>Attendance</h3>
+          {stats.waiting > 0 && <label className="check small"><input type="checkbox" checked={showWaiting} onChange={(e) => setShowWaiting(e.target.checked)} />Show people waiting for review</label>}
+        </div>
+        <input className="input" style={{ marginBottom: 10 }} placeholder="Search name…" value={fq} onChange={(e) => setFq(e.target.value)} />
+        {!shown.length ? (
+          <p className="muted center" style={{ padding: 24 }}>{g.rows.length ? 'Nobody matches that search.' : 'Nobody has signed up yet. Open a day and show the QR code, or add people by hand.'}</p>
+        ) : (
+          <div className="table-wrap" style={{ maxHeight: '64dvh', overflow: 'auto' }}>
+            <table className="tbl mdgrid">
+              <thead>
+                <tr>
+                  <th>Name</th><th>Area</th><th>District</th>{canManage && <th>Contact</th>}
+                  {g.days.map((d) => <th className="daycol" key={d.id}>{fmtDay(d.day)}{d.is_open && <div className="muted small">open</div>}</th>)}
+                  <th className="daycol">Days</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const wait = r.status === 'pending';
+                  return (
+                    <tr key={r.id}>
+                      <td>{r.display_name} {wait && <Badge kind="warn">waiting for review</Badge>}</td>
+                      <td>{r.area}</td><td>{r.district}</td>{canManage && <td>{r.contact}</td>}
+                      {g.days.map((d) => {
+                        const at = r.marks[d.id];
+                        return (
+                          <td className="daycol" key={d.id}>
+                            <button className={`mdcell ${at ? 'on' : ''} ${at && wait ? 'wait' : ''}`} disabled={wait || dayLocked(d) || busy === `${r.id}${d.id}` || (Boolean(at) && !canManage)}
+                              aria-label={`${r.display_name}, ${fmtDay(d.day)}: ${at ? 'present' : 'not marked'}`}
+                              onClick={() => (at ? setUnmark({ row: r, day: d }) : void run(`${r.id}${d.id}`, () => api.signupMark(r.id, d.id, true)))}>
+                              {at ? <><Icon name="check" size={14} /><span>{fmtTime(at)}</span></> : '·'}
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td className="daycol"><b>{wait ? '–' : Object.keys(r.marks).length}</b></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="muted small" style={{ margin: '10px 0 0' }}>Tap an empty box to mark someone present. Waiting-for-review sign-ups do not count until a manager confirms them in Review.</p>
+      </div>
+
+      {canManage && <GridExport list={list} grid={g} />}
+
+      {unmark && (
+        <ConfirmDialog title={`Take away ${unmark.row.display_name}'s mark?`} danger confirmLabel="Take away"
+          body={<p>They will no longer show as present on {fmtDay(unmark.day.day, true)}. This is saved in the audit log.</p>}
+          onClose={() => setUnmark(null)}
+          onConfirm={async () => { await api.signupMark(unmark.row.id, unmark.day.id, false); reload(); }} />
+      )}
+      {removing && (
+        <ConfirmDialog title={`Remove ${fmtDay(removing.day, true)}?`} danger confirmLabel="Remove day"
+          body={<p>Nobody has signed up on this day yet, so nothing is lost.</p>}
+          onClose={() => setRemoving(null)}
+          onConfirm={async () => { await api.signupDayRemove(removing.id); reload(); }} />
+      )}
+    </div>
+  );
+}
+
+function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }) {
+  const [contact, setContact] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const run = async (format: 'xlsx' | 'pdf') => {
+    setErr(''); setBusy(format);
+    try {
+      const { exportSignupGrid } = await import('../../lib/export');
+      const rows = waiting ? grid.rows : confirmedRows(grid);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: grid.days.length });
+      await exportSignupGrid({ title: list.title }, grid.days, rows, { includeContact: contact, includeWaiting: waiting }, format);
+    } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
+  };
+  return (
+    <div className="card flat stack">
+      <h3 style={{ margin: 0 }}>Export</h3>
+      <p className="muted small" style={{ margin: 0 }}>One row per person and one column per day, with the time they were marked. Each export is recorded in the audit log.</p>
+      <label className="check"><input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />Include contact numbers</label>
+      <label className="check"><input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} />Include people still waiting for review</label>
+      <div className="row">
+        <button className="btn" disabled={!!busy || !grid.rows.length} onClick={() => void run('xlsx')}>{busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}</button>
+        <button className="btn" disabled={!!busy || !grid.rows.length} onClick={() => void run('pdf')}>{busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
+      </div>
+      {err && <Alert>{err}</Alert>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Review: doubtful matches wait here until a manager decides
+// ---------------------------------------------------------------------------
+export function ReviewTab({ list }: { list: SignupDetailInfo }) {
+  const q = useQuery({ queryKey: ['signup-review', list.id], queryFn: () => api.signupReviewList(list.id), refetchInterval: 10_000 });
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <Alert>{errMsg(q.error)}</Alert>;
+  if (!q.data?.length) return <div className="card hero muted">Nothing is waiting. When a sign-up looks like someone already on the list but cannot be matched for certain, it appears here and does not count as present until you decide.</div>;
+  return (
+    <div className="stack">
+      <p className="muted small" style={{ margin: 0 }}>These sign-ups might be someone who already signed up. Until you decide, they do not count as present.</p>
+      {q.data.map((it) => <ReviewCardView key={it.entry.id} item={it} listId={list.id} />)}
+    </div>
+  );
+}
+
+type Field = { key: keyof ReviewPick; label: string; get: (c: ReviewCard) => string | null };
+const FIELDS: Field[] = [
+  { key: 'name', label: 'Name', get: (c) => c.display_name },
+  { key: 'contact', label: 'Phone', get: (c) => c.contact },
+  { key: 'district', label: 'District', get: (c) => c.district },
+  { key: 'area', label: 'Area', get: (c) => c.area },
+  { key: 'voice', label: 'Voice part', get: (c) => c.voice_part },
+];
+
+function ReviewCardView({ item, listId }: { item: ReviewItem; listId: string }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [pick, setPick] = useState<ReviewPick>({});
+  const [busy, setBusy] = useState('');
+  const { entry, existing } = item;
+  const done = () => { void qc.invalidateQueries({ queryKey: ['signup-review', listId] }); void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); };
+  const act = async (action: 'same' | 'different') => {
+    setBusy(action);
+    try {
+      // Choosing a different name also takes that sign-up's title with it
+      const p: ReviewPick = { ...pick, ...(pick.name ? { title: pick.name } : {}) };
+      await api.signupReviewResolve(entry.id, action, action === 'same' ? p : {});
+      toast(action === 'same' ? 'Merged. Their days are now together.' : 'Kept as a separate person.');
+      done();
+    } catch (e) { toast(errMsg(e)); setBusy(''); }
+  };
+  const days = (c: ReviewCard) => (c.days.length ? c.days.map((d) => fmtDay(d)).join(', ') : '—');
+
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div><b>Is {entry.display_name} the same person as {existing ? existing.display_name : 'an earlier sign-up'}?</b><div className="muted small">{item.reason}</div></div>
+      <div className="reviewrow">
+        <span className="h" />
+        <span className="h">Earlier sign-up</span>
+        <span className="h">New sign-up</span>
+        {FIELDS.map((f) => {
+          const a = existing ? f.get(existing) : null, b = f.get(entry);
+          const differs = Boolean(a && b && a !== b);
+          const chosen = pick[f.key] ?? 'existing';
+          return (
+            <FieldRow key={f.key} label={f.label} a={a} b={b} differs={differs && Boolean(existing)} chosen={chosen} onPick={(v) => setPick((p) => ({ ...p, [f.key]: v }))} name={`${entry.id}-${f.key}`} />
+          );
+        })}
+        <span className="muted">Came on</span><span>{existing ? days(existing) : '—'}</span><span>{days(entry)}</span>
+      </div>
+      {existing && FIELDS.some((f) => { const a = f.get(existing), b = f.get(entry); return a && b && a !== b; }) && (
+        <div className="muted small">Where the two differ, pick the one to keep if they turn out to be the same person.</div>
+      )}
+      <div className="row">
+        <button className="btn primary" disabled={!!busy || !existing} onClick={() => void act('same')}>{busy === 'same' ? 'Merging…' : 'Same person, merge'}</button>
+        <button className="btn" disabled={!!busy} onClick={() => void act('different')}>{busy === 'different' ? 'Saving…' : 'Different people, keep separate'}</button>
+      </div>
+    </div>
+  );
+}
+
+function FieldRow({ label, a, b, differs, chosen, onPick, name }: {
+  label: string; a: string | null; b: string | null; differs: boolean; chosen: 'existing' | 'pending'; onPick: (v: 'existing' | 'pending') => void; name: string;
+}) {
+  return (
+    <>
+      <span className="muted">{label}</span>
+      {differs ? (
+        <>
+          <label><input type="radio" name={name} checked={chosen === 'existing'} onChange={() => onPick('existing')} /><span className="diff">{a}</span></label>
+          <label><input type="radio" name={name} checked={chosen === 'pending'} onChange={() => onPick('pending')} /><span className="diff">{b}</span></label>
+        </>
+      ) : (<><span>{a ?? '—'}</span><span>{b ?? '—'}</span></>)}
+    </>
+  );
+}

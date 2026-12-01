@@ -168,3 +168,7 @@ The expected number is optional. Leave it empty and the analytics and PDF report
 
 ## Phone layout
 On phones the top bar keeps search and light/dark and puts recent actions, My account and sign out in a "..." menu. The admin bottom tabs show four sections and a "More" tab for the rest. The page can no longer grow wider than the screen.
+
+## Add person on a sign-up list, and multi-day sign-ups (run `23`, `24`, `25` after `22`)
+- **Add person** (button at the top of a sign-up list): admins, event managers, list managers and registrars can add someone who has no device, on lists they have access to. Search People first and add an existing person (no second copy), or fill in the form to create them in People and on the list in one step. A similar name or the same phone number is flagged first. Each addition is saved in the audit log. Sign-ups from the QR code or link never go into People by themselves.
+- **Track across several days** (a list setting, only while the list is empty): managers add dates and open or close each one; people sign up on the open date. The same person on another date is recognised (name ignoring titles and word order, phone, district, area, voice part): a clear match is marked present for that day, no match is a new entry, and a doubtful match waits in **Review** (not counted) until an admin, event manager or list manager chooses "same person, merge" (picking which phone or district to keep) or "different people". The Days tab shows people down and days across with the time marked, summary figures, and Excel/PDF export.

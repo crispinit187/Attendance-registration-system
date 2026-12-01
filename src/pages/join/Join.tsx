@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { joinApi, type JoinForm, type Position } from '../../lib/join';
-import { contactOk, errMsg, formatContactInput } from '../../lib/format';
+import { contactOk, errMsg, fmtDay, formatContactInput } from '../../lib/format';
 import type { JoinInfo } from '../../lib/types';
 import { Alert, BrandLabel, Icon, Loading } from '../../components/ui';
 import { Turnstile, turnstileEnabled } from '../../components/Turnstile';
@@ -10,7 +10,7 @@ import { Combo } from '../../components/Combobox';
 
 const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '' };
 
-type Outcome = { kind: 'created' | 'already'; name: string } | { kind: 'similar'; match: string } | null;
+type Outcome = { kind: 'created' | 'already' | 'pending'; name: string; day?: string } | { kind: 'similar'; match: string } | null;
 
 function getPosition(): Promise<Position> {
   return new Promise((res, rej) => {
@@ -64,7 +64,7 @@ export function Join() {
       const r = await joinApi.submit(ticket.current ?? code, { ...f, full_name: f.full_name.trim(), district: f.district.trim() }, token, pos, force);
       setHasSession(true);
       if (r.status === 'similar') setOut({ kind: 'similar', match: r.match });
-      else setOut({ kind: r.status, name: f.full_name.trim() });
+      else setOut({ kind: r.status, name: f.full_name.trim(), day: r.day });
     } catch (e) {
       setErr(friendly(e));
       setReset((n) => n + 1);                       // a human-check token can only be used once
@@ -106,11 +106,14 @@ export function Join() {
             ) : out && out.kind !== 'similar' ? (
               <div className="card bigstate">
                 <div className="ico ok"><Icon name="check" size={24} /></div>
-                <div style={{ fontWeight: 600, fontSize: 18, marginBottom: 6 }}>{out.kind === 'created' ? 'You are signed up' : 'You are already on the list'}</div>
+                <div style={{ fontWeight: 600, fontSize: 18, marginBottom: 6 }}>{out.kind === 'created' ? 'You are signed up' : out.kind === 'pending' ? 'Thank you, we have your details' : 'You are already on the list'}</div>
                 <div className="muted" style={{ fontSize: 14, lineHeight: 1.55, marginBottom: 16 }}>
                   {out.kind === 'created'
-                    ? `Thank you, ${out.name.split(/\s+/)[0]}. Your details were added to ${d.title}.`
-                    : `Someone with this name is already signed up for ${d.title}, so there is nothing more to do.`}
+                    ? `Thank you, ${out.name.split(/\s+/)[0]}. ${out.day ? `You are down for ${fmtDay(out.day, true)} on ${d.title}.` : `Your details were added to ${d.title}.`}`
+                    : out.kind === 'pending'
+                      ? `Thank you, ${out.name.split(/\s+/)[0]}. Your details for ${out.day ? fmtDay(out.day, true) : d.title} were received. The organisers will check them against earlier sign-ups, and you do not need to do anything more.`
+                      : out.day ? `You are already signed in for ${fmtDay(out.day, true)}, so there is nothing more to do.`
+                      : `Someone with this name is already signed up for ${d.title}, so there is nothing more to do.`}
                 </div>
                 <button className="btn block" onClick={again}>Sign up someone else</button>
               </div>

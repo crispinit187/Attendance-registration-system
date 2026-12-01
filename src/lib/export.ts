@@ -1,6 +1,6 @@
 // Excel and PDF export. Libraries are loaded only when an export is clicked.
-import type { AttendanceRow, ListRow, SignupEntry } from './types';
-import { download, fmtDateTime, safeName } from './format';
+import type { AttendanceRow, ListRow, SignupDay, SignupEntry, SignupGridRow } from './types';
+import { download, fmtDateTime, fmtDay, fmtTime, safeName } from './format';
 
 export interface ExportOptions { includeContact: boolean; includeMethod: boolean }
 type Cell = string | number | null;
@@ -117,5 +117,31 @@ export async function exportSignups(list: { title: string }, rows: SignupEntry[]
     await xlsx(list.title, head, body, head.map((h) => (h === 'Name' ? 28 : h === '#' ? 5 : 16)), `${name}.xlsx`);
   } else {
     await pdf(list.title, `${rows.length} signed up · exported ${fmtDateTime(new Date().toISOString())}`, head, body, `${name}.pdf`, head.length > 6);
+  }
+}
+
+/** A multi-day sign-up list: one row per person, one column per day (the time they were marked), then how many days. */
+export async function exportSignupGrid(
+  list: { title: string }, days: SignupDay[], rows: SignupGridRow[],
+  o: { includeContact: boolean; includeWaiting: boolean }, format: 'xlsx' | 'pdf',
+) {
+  const head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
+  const sorted = [...rows].sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const body: Cell[][] = sorted.map((r, i) => {
+    const wait = r.status === 'pending';
+    return [i + 1, wait ? `${r.display_name} (waiting for review)` : r.display_name, r.area ?? '', r.district ?? '', r.voice_part ?? '',
+      ...(o.includeContact ? [r.contact ?? ''] : []),
+      ...days.map((d) => (r.marks[d.id] ? fmtTime(r.marks[d.id]) : '')),
+      wait ? '' : Object.keys(r.marks).length];
+  });
+  const counted = sorted.filter((r) => r.status !== 'pending');
+  const totals: Cell[] = ['', 'Total present', '', '', '', ...(o.includeContact ? [''] : []),
+    ...days.map((d) => counted.filter((r) => r.marks[d.id]).length), ''];
+  const all = [...body, totals];
+  const name = safeName(`${list.title} - days`);
+  if (format === 'xlsx') {
+    await xlsx(list.title, head, all, head.map((h) => (h === 'Name' ? 30 : h === '#' ? 5 : h === 'Days' ? 7 : 14)), `${name}.xlsx`);
+  } else {
+    await pdf(list.title, `${days.length} days · ${counted.length} people · exported ${fmtDateTime(new Date().toISOString())}`, head, all, `${name}.pdf`, head.length > 6);
   }
 }

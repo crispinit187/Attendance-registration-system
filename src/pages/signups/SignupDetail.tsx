@@ -7,12 +7,14 @@ import { errMsg, fmtDateTime, initials } from '../../lib/format';
 import type { PersonCard, ProfileInput, SignupDetailInfo, SignupEntry, SignupMatch } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Field, Icon, Loading, Modal, useToast } from '../../components/ui';
 import { PersonForm } from '../../components/PersonForm';
-import { StaffTop, useCanEdit, useCanManage, useIsAdmin } from './common';
+import { StaffTop, useCanAddPerson, useCanEdit, useCanManage, useIsAdmin } from './common';
 import { TeamPanel } from '../../components/TeamPanel';
 import { PasteTab } from './PasteTab';
 import { QrTab } from './QrTab';
+import { AddPersonDialog } from './AddPersonDialog';
+import { MultiDayTab, ReviewTab, useSignupGrid } from './MultiDayTab';
 
-type Tab = 'entries' | 'paste' | 'qr';
+type Tab = 'entries' | 'paste' | 'qr' | 'grid' | 'review';
 
 export function SignupDetail() {
   const { id = '' } = useParams();
@@ -21,11 +23,18 @@ export function SignupDetail() {
   const canEdit = useCanEdit();
   const qc = useQueryClient();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('entries');
+  const canAdd = useCanAddPerson();
+  const [tab, setTab] = useState<Tab | null>(null);
   const [act, setAct] = useState<boolean | null>(null);
+  const [adding, setAdding] = useState(false);
   const q = useQuery({ queryKey: ['signup', id], queryFn: () => api.signupGet(id), refetchInterval: 15_000, retry: false });
   const list = q.data;
-  const reload = () => { void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-lists'] }); };
+  const multi = Boolean(list?.multi_day);
+  const gridQ = useSignupGrid(multi ? id : '');
+  const reload = () => {
+    void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-lists'] });
+    void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup-entries'] });
+  };
 
   const wrap = (children: React.ReactNode) => (
     <div className={`page ${isAdmin ? 'wide' : ''} stack`} style={isAdmin ? undefined : { paddingTop: 32, gap: 20 }}><StaffTop />{children}</div>
@@ -34,6 +43,10 @@ export function SignupDetail() {
   if (q.error || !list) return wrap(<Alert>{errMsg(q.error ?? 'Sign-up list not found.')} <Link to="/signups">Back to sign-ups</Link></Alert>);
 
   const open = list.status === 'open';
+  const cur: Tab = tab ?? (multi ? 'grid' : 'entries');
+  const waiting = gridQ.data ? gridQ.data.rows.filter((r) => r.status === 'pending').length : 0;
+  const people = gridQ.data ? gridQ.data.rows.filter((r) => r.status !== 'pending').length : list.entries;
+  const tabIds: Tab[] = multi ? (isAdmin ? ['grid', 'review', 'qr'] : ['grid', 'qr']) : ['entries', 'paste', 'qr'];
   return wrap(
     <>
       <div className="row between">
@@ -42,12 +55,15 @@ export function SignupDetail() {
           <h1 style={{ margin: '4px 0 0' }}>{list.title}</h1>
           <div className="muted small">Anyone with the QR code or link can sign up while sign-ups are open.</div>
         </div>
-        <div style={{ textAlign: 'right' }}><div className="count">{list.entries}</div><div className="muted small">signed up</div></div>
+        <div className="row" style={{ gap: 14, flexWrap: 'nowrap', alignItems: 'center' }}>
+          {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add person</button>}
+          <div style={{ textAlign: 'right' }}><div className="count">{multi ? people : list.entries}</div><div className="muted small">{multi ? 'people' : 'signed up'}</div></div>
+        </div>
       </div>
 
       {canEdit && <TeamPanel kind="signup" targetId={list.id} canEdit={reallyAdmin} />}
 
-      <div className={`statusbar ${open ? 'open' : ''}`}>
+      {!multi && <div className={`statusbar ${open ? 'open' : ''}`}>
         <div className="row" style={{ gap: 10 }}>
           <span className={`statusline ${open ? 'ok' : 'warn'}`}>{open ? 'Sign-ups open' : 'Sign-ups closed'}</span>
           <span className="muted small">{open ? 'The QR code and link accept sign-ups.' : 'The QR code and link show a “closed” message.'}</span>
@@ -55,17 +71,22 @@ export function SignupDetail() {
         {isAdmin && (open
           ? <button className="btn danger" onClick={() => setAct(false)}>Close sign-ups</button>
           : <button className="btn primary" onClick={() => setAct(true)}>Open sign-ups</button>)}
+      </div>}
+
+      <div className="tabs" role="tablist" style={{ ['--i' as string]: Math.max(0, tabIds.indexOf(cur)), ['--n' as string]: tabIds.length }}>
+        {tabIds.map((t) => (
+          <button key={t} role="tab" aria-selected={cur === t} className={cur === t ? 'on' : ''} onClick={() => setTab(t)}>
+            {t === 'entries' ? 'Entries' : t === 'paste' ? 'Paste a list' : t === 'grid' ? 'Days' : t === 'review' ? `Review${waiting ? ` (${waiting})` : ''}` : canEdit ? 'QR and settings' : 'QR and link'}
+          </button>
+        ))}
       </div>
 
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'entries'} className={tab === 'entries' ? 'on' : ''} onClick={() => setTab('entries')}>Entries</button>
-        <button role="tab" aria-selected={tab === 'paste'} className={tab === 'paste' ? 'on' : ''} onClick={() => setTab('paste')}>Paste a list</button>
-        <button role="tab" aria-selected={tab === 'qr'} className={tab === 'qr' ? 'on' : ''} onClick={() => setTab('qr')}>{canEdit ? 'QR and settings' : 'QR and link'}</button>
-      </div>
-
-      {tab === 'entries' && <EntriesTab list={list} isAdmin={isAdmin} reallyAdmin={reallyAdmin} />}
-      {tab === 'paste' && <PasteTab list={list} />}
-      {tab === 'qr' && <QrTab list={list} isAdmin={canEdit} />}
+      {cur === 'entries' && <EntriesTab list={list} isAdmin={isAdmin} reallyAdmin={reallyAdmin} />}
+      {cur === 'paste' && <PasteTab list={list} />}
+      {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} />}
+      {cur === 'review' && <ReviewTab list={list} />}
+      {cur === 'qr' && <QrTab list={list} isAdmin={canEdit} />}
+      {adding && <AddPersonDialog list={list} days={gridQ.data?.days ?? []} isManager={isAdmin} onClose={() => setAdding(false)} onChanged={reload} />}
 
       {act !== null && (
         <ConfirmDialog title={act ? `Open sign-ups for “${list.title}”?` : `Close sign-ups for “${list.title}”?`}

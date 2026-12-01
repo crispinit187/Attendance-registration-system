@@ -3,6 +3,7 @@ import type {
   Account, AccountStatus, DuplicatePair, ImportMap, ImportResult, ImportRowIn, TrackerAnalytics, TrackerCard, TrackerEvent, TrackerGrid, TrackerPersonInput, AttendanceRow, AuditFilter, AuditRow, LateMark, PersonHistory, RecentAction, SyncResult, Breakdown, DistrictGroup, EventRow, Grant, HistoryRow, ListRow,
   Lookup, OpenList, PasteResult, PasteRowIn, Person, PersonCard, PresentRow, ProfileInput, QrPayload,
   SignupDetailInfo, SignupEntry, SignupListRow, SignupMatch, SignupQrPayload, TeamMember,
+  ReviewItem, ReviewPick, SignupAddResult, SignupGrid, SignupPersonHit,
 } from './types';
 
 async function fn(action: string, id: string) {
@@ -211,10 +212,11 @@ export const api = {
   signupGet: (id: string) => rpc<SignupDetailInfo>('signup_get', { p_id: id }),
   signupSave: (v: {
     id: string | null; title: string; voices: string[]; areas: string[]; location: boolean;
-    lat: number | null; lng: number | null; radius: number; rotating: boolean; rotation: number;
+    lat: number | null; lng: number | null; radius: number; rotating: boolean; rotation: number; multiDay?: boolean;
   }) => rpc<string>('signup_save', {
     p_id: v.id, p_title: v.title, p_voices: v.voices, p_areas: v.areas, p_location: v.location,
     p_lat: v.lat, p_lng: v.lng, p_radius: v.radius, p_rotating: v.rotating, p_rotation: v.rotation,
+    p_multi_day: v.multiDay ?? false,
   }),
   signupQr: (id: string) => rpc<SignupQrPayload>('signup_qr_payload', { p_id: id }),
   signupSetOpen: (id: string, open: boolean) => rpc('signup_set_open', { p_id: id, p_open: open }),
@@ -232,4 +234,24 @@ export const api = {
   signupToPerson: (id: string, force: boolean) =>
     rpc<{ status: 'similar'; matches: PersonCard[] } | { status: 'created'; id: string }>('signup_to_person', { p_entry: id, p_force: force }),
   signupMergeInto: (entry: string, person: string) => rpc('signup_merge_into', { p_entry: entry, p_person: person }),
+
+  // staff add a person to a sign-up list
+  signupSearchPeople: (list: string, q: string) => rpc<SignupPersonHit[]>('signup_search_people', { p_list: list, p_q: q }),
+  signupAddPerson: (list: string, person: string | null, p: ProfileInput | null, force: boolean, day: string | null) =>
+    rpc<SignupAddResult>('signup_add_person', {
+      p_list: list, p_person: person,
+      p_title_id: p?.title_id ?? null, p_title_specify: p?.title_specify || null, p_full_name: p?.full_name ?? null,
+      p_area_id: p?.area_id ?? null, p_voice_part_id: p?.voice_part_id ?? null, p_district: p?.district ?? null,
+      p_contact: p?.contact || null, p_congregation: p?.congregation || null, p_force: force, p_day: day,
+    }),
+
+  // multi-day sign-ups
+  signupGrid: (list: string) => rpc<SignupGrid>('signup_grid', { p_list: list }),
+  signupDayAdd: (list: string, day: string) => rpc<string>('signup_day_add', { p_list: list, p_day: day }),
+  signupDayOpen: (day: string, open: boolean) => rpc('signup_day_set_open', { p_day: day, p_open: open }),
+  signupDayRemove: (day: string) => rpc('signup_day_remove', { p_day: day }),
+  signupMark: (entry: string, day: string, present: boolean) => rpc('signup_mark', { p_entry: entry, p_day: day, p_present: present }),
+  signupReviewList: (list: string) => rpc<ReviewItem[]>('signup_review_list', { p_list: list }),
+  signupReviewResolve: (entry: string, action: 'same' | 'different', pick: ReviewPick = {}) =>
+    rpc('signup_review_resolve', { p_entry: entry, p_action: action, p_pick: pick }),
 };

@@ -71,7 +71,7 @@ export function Accounts() {
         <button className="btn primary" onClick={() => setInviting(true)}><Icon name="plus" size={16} />Create account</button>
       </div>
       {accounts.error && <Alert>{errMsg(accounts.error)}</Alert>}
-      <div className="tabs" role="tablist" style={{ alignSelf: 'flex-start' }}>
+      <div className="tabs" role="tablist" style={{ alignSelf: 'flex-start', ['--i' as string]: tab === 'active' ? 0 : tab === 'pending' ? 1 : 2, ['--n' as string]: 3 }}>
         {([['active', 'Active'], ['pending', 'Pending'], ['disabled', 'Disabled']] as const).map(([k, l]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({count[k]})</button>
         ))}

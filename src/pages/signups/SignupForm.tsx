@@ -17,6 +17,7 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
   const [radius, setRadius] = useState(String(list?.radius_m ?? 200));
   const [rotating, setRotating] = useState(list?.rotating_qr ?? false);
   const [rotation, setRotation] = useState(String(list?.rotation_seconds ?? 30));
+  const [multi, setMulti] = useState(list?.multi_day ?? false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const flip = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
@@ -39,7 +40,7 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
     if (rotating && !(rot >= 10 && rot <= 600)) return setErr('The code can change every 10 to 600 seconds.');
     setBusy(true);
     try {
-      const id = await api.signupSave({ id: list?.id ?? null, title: title.trim(), voices: vs, areas: allowed, location: loc, lat: loc ? la : null, lng: loc ? ln : null, radius: r, rotating, rotation: rotating ? rot : 30 });
+      const id = await api.signupSave({ id: list?.id ?? null, title: title.trim(), voices: vs, areas: allowed, location: loc, lat: loc ? la : null, lng: loc ? ln : null, radius: r, rotating, rotation: rotating ? rot : 30, multiDay: multi });
       onSaved(id);
     } catch (x) { setErr(errMsg(x)); setBusy(false); }
   };
@@ -76,6 +77,9 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
         {rotating && (
           <Field label="Change the code every (seconds)" hint="10 to 600. Thirty is a good start."><input className="input" inputMode="numeric" value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} /></Field>
         )}
+        <label className="check"><input type="checkbox" checked={multi} disabled={Boolean(list && (list.entries > 0 || list.multi_day))} onChange={(e) => setMulti(e.target.checked)} />
+          <span><b>Track across several days</b><br /><span className="hint">For an event that runs over more dates. You open and close each date, people sign up on the open date, and the same person is recognised on later dates and marked present for each day they come.
+            {list && (list.entries > 0 || list.multi_day) ? ' This can only be changed while the list has no sign-ups and no days.' : ''}</span></span></label>
         {err && <Alert>{err}</Alert>}
         <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </form>

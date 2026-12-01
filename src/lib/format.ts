@@ -42,3 +42,7 @@ export const displayName = (title?: string | null, specify?: string | null, name
   [title, specify && specify.trim() ? `(${specify.trim()})` : '', name].filter(Boolean).join(' ');
 export const fmtLongDate = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+
+/** A calendar date such as 2026-12-04 (no time zone), shown as "Fri 4 Dec". */
+export const fmtDay = (d: string | null | undefined, long = false) =>
+  d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' }) : '';
