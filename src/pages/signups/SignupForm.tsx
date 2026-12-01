@@ -60,7 +60,7 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
           <label className="check"><input type="checkbox" checked={allowed.length === 0} onChange={() => setAllowed([])} />Every area</label>
           {areas.filter((a) => a.active).map((a) => <label className="check" key={a.id}><input type="checkbox" checked={allowed.includes(a.id)} onChange={() => setAllowed(flip(allowed, a.id))} />{a.name} only</label>)}
         </div>
-        <label className="check"><input type="checkbox" checked={loc} onChange={(e) => setLoc(e.target.checked)} />
+        <label className="check big"><input type="checkbox" checked={loc} onChange={(e) => setLoc(e.target.checked)} />
           <span><b>Location check</b><br /><span className="hint">People must be near the venue when they sign up. Applies to the QR code and the shared link alike.</span></span></label>
         {loc && (
           <div className="stack">
@@ -72,14 +72,14 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
             <Field label="Allowed distance from the venue (metres)"><input className="input" inputMode="numeric" value={radius} onChange={(e) => setRadius(e.target.value.replace(/\D/g, ''))} /></Field>
           </div>
         )}
-        <label className="check"><input type="checkbox" checked={rotating} onChange={(e) => setRotating(e.target.checked)} />
+        <label className="check big"><input type="checkbox" checked={rotating} onChange={(e) => setRotating(e.target.checked)} />
           <span><b>Rotating QR code</b><br /><span className="hint">The code changes by itself and is shown live on a screen at the venue. A photo or a forwarded link stops working, so people have to be there. The shared link is not available for this kind of list.</span></span></label>
         {rotating && (
           <Field label="Change the code every (seconds)" hint="10 to 600. Thirty is a good start."><input className="input" inputMode="numeric" value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} /></Field>
         )}
-        <label className="check"><input type="checkbox" checked={multi} disabled={Boolean(list && (list.entries > 0 || list.multi_day))} onChange={(e) => setMulti(e.target.checked)} />
+        <label className="check big"><input type="checkbox" checked={multi} disabled={Boolean(list && list.entries > 0)} onChange={(e) => setMulti(e.target.checked)} />
           <span><b>Track across several days</b><br /><span className="hint">For an event that runs over more dates. You open and close each date, people sign up on the open date, and the same person is recognised on later dates and marked present for each day they come.
-            {list && (list.entries > 0 || list.multi_day) ? ' This can only be changed while the list has no sign-ups and no days.' : ''}</span></span></label>
+            {list && list.entries > 0 ? ' This can only be changed while the list has no sign-ups.' : list?.multi_day ? ' It can be switched off again only while the list has no sign-ups and no days.' : ''}</span></span></label>
         {err && <Alert>{err}</Alert>}
         <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </form>
