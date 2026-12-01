@@ -120,28 +120,49 @@ export async function exportSignups(list: { title: string }, rows: SignupEntry[]
   }
 }
 
-/** A multi-day sign-up list: one row per person, one column per day (the time they were marked), then how many days. */
+/**
+ * A multi-day sign-up list.
+ *  - one day chosen: a plain list for that day (name, details, time marked); optionally the absent too
+ *  - several days: one row per person, one column per chosen day (the time marked), then how many of those days
+ * Only the chosen days are counted. With every day chosen nobody is left out.
+ */
 export async function exportSignupGrid(
   list: { title: string }, days: SignupDay[], rows: SignupGridRow[],
-  o: { includeContact: boolean; includeWaiting: boolean }, format: 'xlsx' | 'pdf',
+  o: { includeContact: boolean; includeWaiting: boolean; includeAbsent?: boolean; allDays?: boolean }, format: 'xlsx' | 'pdf',
 ) {
-  const head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
   const sorted = [...rows].sort((a, b) => a.full_name.localeCompare(b.full_name));
-  const body: Cell[][] = sorted.map((r, i) => {
-    const wait = r.status === 'pending';
-    return [i + 1, wait ? `${r.display_name} (waiting for review)` : r.display_name, r.area ?? '', r.district ?? '', r.voice_part ?? '',
-      ...(o.includeContact ? [r.contact ?? ''] : []),
-      ...days.map((d) => (r.marks[d.id] ? fmtTime(r.marks[d.id]) : '')),
-      wait ? '' : Object.keys(r.marks).length];
-  });
-  const counted = sorted.filter((r) => r.status !== 'pending');
-  const totals: Cell[] = ['', 'Total present', '', '', '', ...(o.includeContact ? [''] : []),
-    ...days.map((d) => counted.filter((r) => r.marks[d.id]).length), ''];
-  const all = [...body, totals];
-  const name = safeName(`${list.title} - days`);
-  if (format === 'xlsx') {
-    await xlsx(list.title, head, all, head.map((h) => (h === 'Name' ? 30 : h === '#' ? 5 : h === 'Days' ? 7 : 14)), `${name}.xlsx`);
+  const lbl = (r: SignupGridRow) => (r.status === 'pending' ? `${r.display_name} (waiting for review)` : r.display_name);
+  const stamp = `exported ${fmtDateTime(new Date().toISOString())}`;
+  let head: string[]; let all: Cell[][]; let sub: string; let name: string; let sheet = list.title;
+
+  if (days.length === 1) {
+    const d = days[0]!;
+    const list1 = sorted.filter((r) => r.marks[d.id] || o.includeAbsent);
+    head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), 'Time marked'];
+    all = list1.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+      ...(o.includeContact ? [r.contact ?? ''] : []), r.marks[d.id] ? fmtTime(r.marks[d.id]) : '']);
+    const present = list1.filter((r) => r.marks[d.id] && r.status !== 'pending').length;
+    sub = `${fmtDay(d.day, true)} · ${present} present${o.includeAbsent ? ` · ${list1.length - list1.filter((r) => r.marks[d.id]).length} absent` : ''} · ${stamp}`;
+    name = safeName(`${list.title} - ${d.day}`);
+    sheet = `${list.title} ${d.day}`.slice(0, 31);
   } else {
-    await pdf(list.title, `${days.length} days · ${counted.length} people · exported ${fmtDateTime(new Date().toISOString())}`, head, all, `${name}.pdf`, head.length > 6);
+    const ids = new Set(days.map((d) => d.id));
+    const mine = (r: SignupGridRow) => Object.keys(r.marks).filter((k) => ids.has(k)).length;
+    const people = o.allDays ? sorted : sorted.filter((r) => mine(r) > 0);
+    head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
+    const body: Cell[][] = people.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+      ...(o.includeContact ? [r.contact ?? ''] : []),
+      ...days.map((d) => (r.marks[d.id] ? fmtTime(r.marks[d.id]) : '')), r.status === 'pending' ? '' : mine(r)]);
+    const counted = people.filter((r) => r.status !== 'pending');
+    const totals: Cell[] = ['', 'Total present', '', '', '', ...(o.includeContact ? [''] : []),
+      ...days.map((d) => counted.filter((r) => r.marks[d.id]).length), ''];
+    all = [...body, totals];
+    sub = `${days.length} days · ${counted.length} people · ${stamp}`;
+    name = safeName(`${list.title} - ${o.allDays ? 'days' : days.map((d) => d.day).join(' ')}`);
+  }
+  if (format === 'xlsx') {
+    await xlsx(sheet, head, all, head.map((h) => (h === 'Name' ? 30 : h === '#' ? 5 : h === 'Days' ? 7 : 14)), `${name}.xlsx`);
+  } else {
+    await pdf(list.title, sub, head, all, `${name}.pdf`, head.length > 6);
   }
 }

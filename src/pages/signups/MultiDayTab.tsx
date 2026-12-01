@@ -176,26 +176,48 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
 function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }) {
   const [contact, setContact] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  const [absent, setAbsent] = useState(false);
+  const [mode, setMode] = useState<'all' | 'pick'>('all');
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const days = mode === 'all' ? grid.days : grid.days.filter((d) => picked.includes(d.id));
+  const single = days.length === 1;
+  const flip = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const run = async (format: 'xlsx' | 'pdf') => {
     setErr(''); setBusy(format);
     try {
       const { exportSignupGrid } = await import('../../lib/export');
       const rows = waiting ? grid.rows : confirmedRows(grid);
-      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: grid.days.length });
-      await exportSignupGrid({ title: list.title }, grid.days, rows, { includeContact: contact, includeWaiting: waiting }, format);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: days.length, all_days: mode === 'all' });
+      await exportSignupGrid({ title: list.title }, days, rows, { includeContact: contact, includeWaiting: waiting, includeAbsent: absent, allDays: mode === 'all' }, format);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   return (
     <div className="card flat stack">
       <h3 style={{ margin: 0 }}>Export</h3>
       <p className="muted small" style={{ margin: 0 }}>One row per person and one column per day, with the time they were marked. Each export is recorded in the audit log.</p>
+      <div className="stack" style={{ gap: 8 }}>
+        <b className="small">Days</b>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className={`btn small ${mode === 'all' ? 'primary' : ''}`} onClick={() => setMode('all')}>All days</button>
+          <button type="button" className={`btn small ${mode === 'pick' ? 'primary' : ''}`} onClick={() => setMode('pick')}>Choose days</button>
+        </div>
+        {mode === 'pick' && (
+          <div className="row" style={{ gap: 8 }}>
+            {grid.days.map((d) => (
+              <button type="button" key={d.id} className={`btn small ${picked.includes(d.id) ? 'primary' : ''}`} aria-pressed={picked.includes(d.id)} onClick={() => flip(d.id)}>{fmtDay(d.day)}</button>
+            ))}
+          </div>
+        )}
+        <span className="muted small">{mode === 'pick' && days.length === 0 ? 'Pick at least one day.' : single ? `One day: a simple list for ${fmtDay(days[0]!.day, true)}.` : `${days.length} days: people down, days across.`}</span>
+      </div>
+      {single && <label className="check"><input type="checkbox" checked={absent} onChange={(e) => setAbsent(e.target.checked)} />Also list people who were absent</label>}
       <label className="check"><input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />Include contact numbers</label>
       <label className="check"><input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} />Include people still waiting for review</label>
       <div className="row">
-        <button className="btn" disabled={!!busy || !grid.rows.length} onClick={() => void run('xlsx')}>{busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}</button>
-        <button className="btn" disabled={!!busy || !grid.rows.length} onClick={() => void run('pdf')}>{busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
+        <button className="btn" disabled={!!busy || !grid.rows.length || days.length === 0} onClick={() => void run('xlsx')}>{busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}</button>
+        <button className="btn" disabled={!!busy || !grid.rows.length || days.length === 0} onClick={() => void run('pdf')}>{busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
       </div>
       {err && <Alert>{err}</Alert>}
     </div>
