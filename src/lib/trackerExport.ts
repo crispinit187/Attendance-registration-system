@@ -122,19 +122,21 @@ export async function exportTrackerGrid(eventName: string, grids: TrackerGrid[],
 // ---------------------------------------------------------------------------------------------
 // PDF analytics report
 interface Section { title: string; head: string[]; body: Cell[][]; note?: string }
-interface Report {
+export interface Report {
   title: string; subtitle: string; headline: string;
   stats: [string, string][];
   bars?: { title: string; rows: { label: string; value: number; of: number; text: string }[] };
+  kicker?: string;
+  extraBars?: { title: string; rows: { label: string; value: number; of: number; text: string }[] }[];
   sections: Section[]; file: string;
 }
 
-async function renderReport(r: Report) {
+export async function renderReport(r: Report) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 46;
   const need = (y: number, h: number) => { if (y + h > H - 60) { doc.addPage(); return 56; } return y; };
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); setC(doc, ACCENT, 'text'); doc.text('ATTENDANCE REPORT', M, 50);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); setC(doc, ACCENT, 'text'); doc.text(r.kicker ?? 'ATTENDANCE REPORT', M, 50);
   doc.setFontSize(22); setC(doc, INK, 'text');
   const titleLines = doc.splitTextToSize(r.title.replace(/ · attendance report$/i, ''), W - 2 * M) as string[];
   doc.text(titleLines, M, 76);
@@ -153,11 +155,12 @@ async function renderReport(r: Report) {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(16); setC(doc, INK, 'text'); doc.text(value, x + 9, y + 41);
   });
   y += 72;
-  if (r.bars?.rows.length) {
+  for (const bars of [r.bars, ...(r.extraBars ?? [])]) {
+    if (!bars?.rows.length) continue;
     y = need(y, 40);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); setC(doc, INK, 'text'); doc.text(r.bars.title, M, y); y += 12;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); setC(doc, INK, 'text'); doc.text(bars.title, M, y); y += 12;
     const lw = 130, rw = 150, tw = W - 2 * M - lw - rw;
-    for (const b of r.bars.rows) {
+    for (const b of bars.rows) {
       y = need(y, 22);
       setC(doc, LINE, 'draw'); doc.setLineWidth(0.4); doc.line(M, y + 15, W - M, y + 15);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); setC(doc, INK, 'text'); doc.text(doc.splitTextToSize(b.label, lw - 8)[0] as string, M, y + 9);
@@ -187,7 +190,7 @@ async function renderReport(r: Report) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     setC(doc, ACCENT, 'fill'); doc.rect(0, 0, W, 11, 'F');
-    pageFooter(doc, W, H, M, `Attendance report  ·  created ${fmtDateTime(new Date().toISOString())}`, i, n);
+    pageFooter(doc, W, H, M, `${r.kicker ? r.kicker.charAt(0) + r.kicker.slice(1).toLowerCase() : 'Attendance report'}  ·  created ${fmtDateTime(new Date().toISOString())}`, i, n);
   }
   doc.save(r.file);
 }

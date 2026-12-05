@@ -12,9 +12,10 @@ import { TeamPanel } from '../../components/TeamPanel';
 import { PasteTab } from './PasteTab';
 import { QrTab } from './QrTab';
 import { AddPersonDialog } from './AddPersonDialog';
+import { AnalyticsTab } from './AnalyticsTab';
 import { MultiDayTab, ReviewTab, useSignupGrid } from './MultiDayTab';
 
-type Tab = 'entries' | 'paste' | 'qr' | 'grid' | 'review';
+type Tab = 'entries' | 'paste' | 'qr' | 'grid' | 'review' | 'analytics';
 
 export function SignupDetail() {
   const { id = '' } = useParams();
@@ -46,7 +47,7 @@ export function SignupDetail() {
   const cur: Tab = tab ?? (multi ? 'grid' : 'entries');
   const waiting = gridQ.data ? gridQ.data.rows.filter((r) => r.status === 'pending').length : 0;
   const people = gridQ.data ? gridQ.data.rows.filter((r) => r.status !== 'pending').length : list.entries;
-  const tabIds: Tab[] = multi ? (isAdmin ? ['grid', 'review', 'qr'] : ['grid', 'qr']) : ['entries', 'paste', 'qr'];
+  const tabIds: Tab[] = multi ? (isAdmin ? ['grid', 'review', 'analytics', 'qr'] : ['grid', 'qr']) : (isAdmin ? ['entries', 'paste', 'analytics', 'qr'] : ['entries', 'paste', 'qr']);
   return wrap(
     <>
       <div className="row between">
@@ -76,7 +77,7 @@ export function SignupDetail() {
       <div className="tabs" role="tablist" style={{ ['--i' as string]: Math.max(0, tabIds.indexOf(cur)), ['--n' as string]: tabIds.length }}>
         {tabIds.map((t) => (
           <button key={t} role="tab" aria-selected={cur === t} className={cur === t ? 'on' : ''} onClick={() => setTab(t)}>
-            {t === 'entries' ? 'Entries' : t === 'paste' ? 'Paste a list' : t === 'grid' ? 'Days' : t === 'review' ? `Review${waiting ? ` (${waiting})` : ''}` : canEdit ? 'QR and settings' : 'QR and link'}
+            {t === 'entries' ? 'Entries' : t === 'paste' ? 'Paste a list' : t === 'grid' ? 'Days' : t === 'review' ? `Review${waiting ? ` (${waiting})` : ''}` : t === 'analytics' ? 'Analytics' : canEdit ? 'QR and settings' : 'QR and link'}
           </button>
         ))}
       </div>
@@ -85,6 +86,7 @@ export function SignupDetail() {
       {cur === 'paste' && <PasteTab list={list} />}
       {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} />}
       {cur === 'review' && <ReviewTab list={list} />}
+      {cur === 'analytics' && <AnalyticsTab list={list} days={gridQ.data?.days ?? []} />}
       {cur === 'qr' && <QrTab list={list} isAdmin={canEdit} />}
       {adding && <AddPersonDialog list={list} days={gridQ.data?.days ?? []} isManager={isAdmin} onClose={() => setAdding(false)} onChanged={reload} />}
 

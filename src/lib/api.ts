@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { SignupAnalytics } from './signupAnalytics';
 import type {
   Account, AccountStatus, DuplicatePair, ImportMap, ImportResult, ImportRowIn, TrackerAnalytics, TrackerCard, TrackerEvent, TrackerGrid, TrackerPersonInput, AttendanceRow, AuditFilter, AuditRow, LateMark, PersonHistory, RecentAction, SyncResult, Breakdown, DistrictGroup, EventRow, Grant, HistoryRow, ListRow,
   Lookup, OpenList, PasteResult, PasteRowIn, Person, PersonCard, PresentRow, ProfileInput, QrPayload,
@@ -246,6 +247,7 @@ export const api = {
     }),
 
   // multi-day sign-ups
+  signupAnalytics: (list: string, day: string | null) => rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_day: day }),
   signupGrid: (list: string) => rpc<SignupGrid>('signup_grid', { p_list: list }),
   signupDayAdd: (list: string, day: string) => rpc<string>('signup_day_add', { p_list: list, p_day: day }),
   signupDayOpen: (day: string, open: boolean) => rpc('signup_day_set_open', { p_day: day, p_open: open }),

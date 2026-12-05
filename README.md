@@ -176,3 +176,6 @@ On phones the top bar keeps search and light/dark and puts recent actions, My ac
 ## District suggestions on the sign-up form, and switching multi-day on or off (run `26` after `25`)
 - The public sign-up form suggests existing districts from the first letter (a few at a time, rate limited, only for someone with the real QR or link). A new district can still be typed.
 - "Track across several days" is never locked. Switching it on for a list that already has sign-ups asks which day they were made on (suggested: the day the list was opened) and marks everyone present for it. Switching it off is refused while the list has two or more days or sign-ups waiting for review.
+
+## Sign-up analytics (run `27_signup_analytics.sql` after 26)
+Each sign-up list has an **Analytics** tab for admins, event managers and list managers: a generated headline sentence, figure cards, bars with percentages by district, area, voice part and title, how people signed up, sign-ups by hour, and per-day figures. On a several-day list there is a day filter, a who-came-how-often chart and new-versus-returning for a chosen day; people waiting for review are left out. **PDF report** and **Excel** (one sheet each for summary, district, area, voice part, title, how they signed up, day and hour) follow the day chosen.

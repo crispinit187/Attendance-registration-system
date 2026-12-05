@@ -544,3 +544,4 @@ select, .input { max-width: 100%; }
 .check.big { gap: 14px; font-size: 1.05rem; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .check.big input { width: 28px; height: 28px; flex: none; margin-top: 0; }
 .check.big .hint { font-size: .88rem; }
+.hbar .fill.c5 { background: var(--muted); }
