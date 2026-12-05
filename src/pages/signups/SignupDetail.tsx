@@ -324,20 +324,23 @@ function InviteMember({ entry, personId, onClose }: { entry: SignupEntry; person
 function SignupExport({ list, rows, filtered }: { list: SignupDetailInfo; rows: SignupEntry[]; filtered: boolean }) {
   const [contact, setContact] = useState(false);
   const [source, setSource] = useState(false);
+  const [withStats, setWithStats] = useState(true);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const run = async (format: 'xlsx' | 'pdf') => {
     setErr(''); setBusy(format);
     try {
       const { exportSignups } = await import('../../lib/export');
-      await api.logExport('signup', list.id, format, { rows: rows.length, contact, filtered });
-      await exportSignups({ title: list.title }, rows, { includeContact: contact, includeSource: source }, format);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, filtered, analytics: withStats });
+      const stats = withStats ? await api.signupAnalytics(list.id, null) : undefined;
+      await exportSignups({ title: list.title }, rows, { includeContact: contact, includeSource: source }, format, stats);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   return (
     <div className="card flat stack">
       <h3 style={{ margin: 0 }}>Export</h3>
       <p className="muted small" style={{ margin: 0 }}>{filtered ? 'Exports only the people currently shown by the filters.' : 'Exports everyone on this list.'} Each export is recorded in the audit log.</p>
+      <label className="check"><input type="checkbox" checked={withStats} onChange={(e) => setWithStats(e.target.checked)} />Include analytics (figures, charts and tables) in the same file</label>
       <label className="check"><input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />Include contact numbers</label>
       <label className="check"><input type="checkbox" checked={source} onChange={(e) => setSource(e.target.checked)} />Include how each person signed up</label>
       <div className="row">

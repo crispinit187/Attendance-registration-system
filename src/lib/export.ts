@@ -1,6 +1,9 @@
 // Excel and PDF export. Libraries are loaded only when an export is clicked.
 import type { AttendanceRow, ListRow, SignupDay, SignupEntry, SignupGridRow } from './types';
-import { download, fmtDateTime, fmtDay, fmtTime, safeName } from './format';
+import { fmtDateTime, fmtDay, fmtTime, safeName } from './format';
+import { newReport, type Fig, type ReportDoc } from './pdfDoc';
+import { saveBook, summarySheet, type Sheet } from './book';
+import { analyticsReport, analyticsSheets, analyticsSummaryRows, type SignupAnalytics } from './signupAnalytics';
 
 export interface ExportOptions { includeContact: boolean; includeMethod: boolean }
 type Cell = string | number | null;
@@ -24,47 +27,37 @@ function rowsFor(rows: AttendanceRow[], o: ExportOptions): Cell[][] {
   });
 }
 
-async function xlsx(sheetName: string, head: string[], body: Cell[][], widths: number[], file: string) {
-  const { default: writeXlsxFile } = await import('write-excel-file/browser');
-  const data = [
-    head.map((h) => ({ value: h, fontWeight: 'bold' as const })),
-    ...body.map((r) => r.map((c) => (c === null || c === '' ? null : { value: c } ))),
-  ];
-  const blob = await writeXlsxFile(data as never, {
-    sheet: sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1',
-    columns: widths.map((width) => ({ width })),
-    stickyRowsCount: 1,
-  }).toBlob();
-  download(blob, file);
+interface Out {
+  kicker: string; title: string; sub: string; head: string[]; body: Cell[][]; foot?: Cell[]; file: string; landscape: boolean;
+  figs?: Fig[]; ticks?: number[]; right?: number[]; namesTitle?: string; analytics?: SignupAnalytics;
+  /** Rows for the Excel file, where a totals row is part of the sheet. */
+  sheetRows?: Cell[][]; sheet: string; facts: [string, Cell][];
 }
 
-async function pdf(title: string, subtitle: string, head: string[], body: Cell[][], file: string, landscape: boolean) {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-  const doc = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
-  doc.setFontSize(16); doc.text(title, 40, 44);
-  doc.setFontSize(10); doc.setTextColor(110); doc.text(subtitle, 40, 62);
-  autoTable(doc, {
-    startY: 76, head: [head], body: body.map((r) => r.map((c) => String(c ?? ''))),
-    styles: { fontSize: 8.5, cellPadding: 4 }, headStyles: { fillColor: [31, 107, 255], textColor: 255 },
-    alternateRowStyles: { fillColor: [244, 246, 250] },
-    didDrawPage: () => {
-      doc.setFontSize(8); doc.setTextColor(130);
-      doc.text(`Page ${doc.getNumberOfPages()}`, doc.internal.pageSize.getWidth() - 70, doc.internal.pageSize.getHeight() - 20);
-    },
-  });
-  doc.save(file);
+async function xlsx(o: Out) {
+  const data: Sheet = { name: o.analytics ? 'Names' : o.sheet, head: o.head, rows: o.sheetRows ?? o.body, widths: o.head.map((h) => (h === 'Name' ? 30 : h === '#' ? 5 : h === 'Days' || h === 'Total' ? 8 : 15)) };
+  if (o.analytics) await saveBook(o.file, [summarySheet(analyticsSummaryRows(o.analytics)), data, ...analyticsSheets(o.analytics)]);
+  else await saveBook(o.file, [summarySheet([...o.facts, ['Exported', fmtDateTime(new Date().toISOString())]]), data]);
 }
+
+async function pdf(o: Out) {
+  const names = (d: ReportDoc) => { d.section(o.namesTitle ?? 'Who came', undefined, 130); d.table({ head: o.head, rows: o.body, foot: o.foot, ticks: o.ticks, right: o.right }); };
+  if (o.analytics) { (await analyticsReport(o.analytics, { landscape: o.landscape, names })).save(o.file); return; }
+  const d = await newReport({ kicker: o.kicker, title: o.title, subtitle: o.sub, landscape: o.landscape });
+  if (o.figs?.length) d.figures(o.figs);
+  d.table({ head: o.head, rows: o.body, foot: o.foot, ticks: o.ticks, right: o.right });
+  d.save(o.file);
+}
+const run = (o: Out, format: 'xlsx' | 'pdf') => (format === 'xlsx' ? xlsx(o) : pdf(o));
+const fig = (value: number | string, label: string): Fig => ({ value: String(value), label });
 
 export async function exportList(list: { title: string; event?: string }, rows: AttendanceRow[], o: ExportOptions, format: 'xlsx' | 'pdf') {
   const head = columnsFor(o);
   const body = rowsFor(rows, o);
   const name = safeName(`${list.event ? list.event + ' - ' : ''}${list.title}`);
   const sub = `${list.event ? list.event + ' · ' : ''}${rows.length} present · exported ${fmtDateTime(new Date().toISOString())}`;
-  if (format === 'xlsx') {
-    await xlsx(list.title, head, body, head.map((h) => (h === 'Name' ? 28 : h === '#' ? 5 : 16)), `${name}.xlsx`);
-  } else {
-    await pdf(list.title, sub, head, body, `${name}.pdf`, head.length > 6);
-  }
+  await run({ kicker: list.event ?? 'Attendance list', title: list.title, sub, head, body, file: `${name}.${format}`, landscape: head.length > 6,
+    figs: [fig(rows.length, 'Present')], sheet: list.title, facts: [['List', list.title], ...(list.event ? [['Event', list.event] as [string, Cell]] : []), ['Present', rows.length]] }, format);
 }
 
 /** One row per person, one column per list, ✓ where present, plus a total. */
@@ -88,18 +81,16 @@ export async function exportEventGrid(eventName: string, lists: ListRow[], rows:
     });
   const totals: Cell[] = ['Total present', '', '', '', ...(o.includeContact ? [''] : []),
     ...ordered.map((l) => rows.filter((r) => r.list_id === l.id).length), rows.length];
-  const all = [...body, totals];
   const name = safeName(`${eventName} - all lists`);
-  if (format === 'xlsx') {
-    await xlsx(eventName, head, all, head.map((h, i) => (i === 0 ? 28 : h === 'Total' ? 8 : 16)), `${name}.xlsx`);
-  } else {
-    await pdf(eventName, `${ordered.length} lists · ${people.size} people · exported ${fmtDateTime(new Date().toISOString())}`,
-      head, all.map((r) => r.map((c) => (c === '✓' ? 'Yes' : c))), `${name}.pdf`, true);
-  }
+  const first = 4 + (o.includeContact ? 1 : 0), ticks = ordered.map((_, i) => first + i);
+  await run({ kicker: 'Attendance by list', title: eventName, sub: `${ordered.length} lists  \u00b7  ${people.size} people  \u00b7  exported ${fmtDateTime(new Date().toISOString())}`,
+    head, body: body.map((r) => r.map((c) => (c === '✓' ? 'Yes' : c))), foot: totals, sheetRows: [...body, totals], file: `${name}.${format}`, landscape: true,
+    figs: [fig(people.size, 'People'), fig(ordered.length, 'Lists'), fig(rows.length, 'Attendance records')], ticks, right: [head.length - 1],
+    sheet: eventName, facts: [['Event', eventName], ['Lists', ordered.length], ['People', people.size], ['Attendance records', rows.length]] }, format);
 }
 
 /** A sign-up list: one row per person. */
-export async function exportSignups(list: { title: string }, rows: SignupEntry[], o: { includeContact: boolean; includeSource: boolean }, format: 'xlsx' | 'pdf') {
+export async function exportSignups(list: { title: string }, rows: SignupEntry[], o: { includeContact: boolean; includeSource: boolean }, format: 'xlsx' | 'pdf', analytics?: SignupAnalytics) {
   const head = ['#', 'Name', 'Area', 'District', 'Voice part'];
   if (o.includeContact) head.push('Contact');
   head.push('Signed up');
@@ -113,11 +104,8 @@ export async function exportSignups(list: { title: string }, rows: SignupEntry[]
     return r;
   });
   const name = safeName(`${list.title} - sign-ups`);
-  if (format === 'xlsx') {
-    await xlsx(list.title, head, body, head.map((h) => (h === 'Name' ? 28 : h === '#' ? 5 : 16)), `${name}.xlsx`);
-  } else {
-    await pdf(list.title, `${rows.length} signed up · exported ${fmtDateTime(new Date().toISOString())}`, head, body, `${name}.pdf`, head.length > 6);
-  }
+  await run({ kicker: 'Sign-up list', title: list.title, sub: `${rows.length} signed up  \u00b7  exported ${fmtDateTime(new Date().toISOString())}`, head, body, file: `${name}.${format}`,
+    landscape: head.length > 6, figs: [fig(rows.length, 'Signed up')], sheet: list.title, facts: [['Sign-up list', list.title], ['People', rows.length]], analytics, namesTitle: 'Who signed up' }, format);
 }
 
 /**
@@ -128,41 +116,44 @@ export async function exportSignups(list: { title: string }, rows: SignupEntry[]
  */
 export async function exportSignupGrid(
   list: { title: string }, days: SignupDay[], rows: SignupGridRow[],
-  o: { includeContact: boolean; includeWaiting: boolean; includeAbsent?: boolean; allDays?: boolean }, format: 'xlsx' | 'pdf',
+  o: { includeContact: boolean; includeWaiting: boolean; includeAbsent?: boolean; allDays?: boolean }, format: 'xlsx' | 'pdf', analytics?: SignupAnalytics,
 ) {
   const sorted = [...rows].sort((a, b) => a.full_name.localeCompare(b.full_name));
   const lbl = (r: SignupGridRow) => (r.status === 'pending' ? `${r.display_name} (waiting for review)` : r.display_name);
   const stamp = `exported ${fmtDateTime(new Date().toISOString())}`;
   let head: string[]; let all: Cell[][]; let sub: string; let name: string; let sheet = list.title;
+  let body: Cell[][]; let foot: Cell[] | undefined; let ticks: number[]; let figs: Fig[]; let right: number[] = [];
 
   if (days.length === 1) {
     const d = days[0]!;
     const list1 = sorted.filter((r) => r.marks[d.id] || o.includeAbsent);
     head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), 'Time marked'];
-    all = list1.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+    body = all = list1.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
       ...(o.includeContact ? [r.contact ?? ''] : []), r.marks[d.id] ? fmtTime(r.marks[d.id]) : '']);
     const present = list1.filter((r) => r.marks[d.id] && r.status !== 'pending').length;
     sub = `${fmtDay(d.day, true)} · ${present} present${o.includeAbsent ? ` · ${list1.length - list1.filter((r) => r.marks[d.id]).length} absent` : ''} · ${stamp}`;
     name = safeName(`${list.title} - ${d.day}`);
     sheet = `${list.title} ${d.day}`.slice(0, 31);
+    ticks = [head.length - 1];
+    figs = [fig(present, 'Present'), ...(o.includeAbsent ? [fig(list1.length - list1.filter((r) => r.marks[d.id]).length, 'Absent')] : [])];
   } else {
     const ids = new Set(days.map((d) => d.id));
     const mine = (r: SignupGridRow) => Object.keys(r.marks).filter((k) => ids.has(k)).length;
     const people = o.allDays ? sorted : sorted.filter((r) => mine(r) > 0);
     head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
-    const body: Cell[][] = people.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+    body = people.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
       ...(o.includeContact ? [r.contact ?? ''] : []),
       ...days.map((d) => (r.marks[d.id] ? fmtTime(r.marks[d.id]) : '')), r.status === 'pending' ? '' : mine(r)]);
     const counted = people.filter((r) => r.status !== 'pending');
     const totals: Cell[] = ['', 'Total present', '', '', '', ...(o.includeContact ? [''] : []),
       ...days.map((d) => counted.filter((r) => r.marks[d.id]).length), ''];
-    all = [...body, totals];
+    all = [...body, totals]; foot = totals;
+    const base = 5 + (o.includeContact ? 1 : 0); ticks = days.map((_, i) => base + i); right = [head.length - 1];
+    figs = [fig(counted.length, 'People'), fig(days.length, 'Days')];
     sub = `${days.length} days · ${counted.length} people · ${stamp}`;
     name = safeName(`${list.title} - ${o.allDays ? 'days' : days.map((d) => d.day).join(' ')}`);
   }
-  if (format === 'xlsx') {
-    await xlsx(sheet, head, all, head.map((h) => (h === 'Name' ? 30 : h === '#' ? 5 : h === 'Days' ? 7 : 14)), `${name}.xlsx`);
-  } else {
-    await pdf(list.title, sub, head, all, `${name}.pdf`, head.length > 6);
-  }
+  await run({ kicker: 'Sign-up list', title: list.title, sub: sub.replace(/ · /g, '  \u00b7  '), head, body, foot, sheetRows: all, file: `${name}.${format}`, landscape: head.length > 6,
+    figs, ticks, right, sheet, facts: [['Sign-up list', list.title], ['Showing', days.length === 1 ? fmtDay(days[0]!.day, true) : `${days.length} days`], ['Details', sub]],
+    analytics, namesTitle: days.length === 1 ? 'Who was there' : 'Attendance by day' }, format);
 }

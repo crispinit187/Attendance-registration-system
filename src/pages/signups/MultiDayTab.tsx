@@ -177,6 +177,7 @@ function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }
   const [contact, setContact] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [absent, setAbsent] = useState(false);
+  const [withStats, setWithStats] = useState(true);
   const [mode, setMode] = useState<'all' | 'pick'>('all');
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
@@ -189,8 +190,9 @@ function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }
     try {
       const { exportSignupGrid } = await import('../../lib/export');
       const rows = waiting ? grid.rows : confirmedRows(grid);
-      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: days.length, all_days: mode === 'all' });
-      await exportSignupGrid({ title: list.title }, days, rows, { includeContact: contact, includeWaiting: waiting, includeAbsent: absent, allDays: mode === 'all' }, format);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: days.length, all_days: mode === 'all', analytics: withStats });
+      const stats = withStats ? await api.signupAnalytics(list.id, single ? days[0]!.id : null) : undefined;
+      await exportSignupGrid({ title: list.title }, days, rows, { includeContact: contact, includeWaiting: waiting, includeAbsent: absent, allDays: mode === 'all' }, format, stats);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   return (
@@ -213,6 +215,7 @@ function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }
         <span className="muted small">{mode === 'pick' && days.length === 0 ? 'Pick at least one day.' : single ? `One day: a simple list for ${fmtDay(days[0]!.day, true)}.` : `${days.length} days: people down, days across.`}</span>
       </div>
       {single && <label className="check"><input type="checkbox" checked={absent} onChange={(e) => setAbsent(e.target.checked)} />Also list people who were absent</label>}
+      <label className="check"><input type="checkbox" checked={withStats} onChange={(e) => setWithStats(e.target.checked)} />Include analytics (figures, charts and tables) in the same file</label>
       <label className="check"><input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />Include contact numbers</label>
       <label className="check"><input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} />Include people still waiting for review</label>
       <div className="row">
