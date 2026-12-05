@@ -18,6 +18,8 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
   const [rotating, setRotating] = useState(list?.rotating_qr ?? false);
   const [rotation, setRotation] = useState(String(list?.rotation_seconds ?? 30));
   const [multi, setMulti] = useState(list?.multi_day ?? false);
+  const [ask, setAsk] = useState(false);          // switching on a list that already has sign-ups: which day were they made on?
+  const [askDate, setAskDate] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const flip = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
@@ -32,6 +34,7 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
     if (title.trim().length < 2) return setErr('Please enter a title.');
+    if (multi && ask && !askDate) return setErr('Choose the day these sign-ups were made on.');
     const la = lat.trim() === '' ? null : Number(lat), ln = lng.trim() === '' ? null : Number(lng);
     if (loc && (la === null || ln === null || Number.isNaN(la) || Number.isNaN(ln))) return setErr('Set the venue location (use “Use my location now” while at the venue), or turn the location check off.');
     const r = Number(radius);
@@ -40,9 +43,13 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
     if (rotating && !(rot >= 10 && rot <= 600)) return setErr('The code can change every 10 to 600 seconds.');
     setBusy(true);
     try {
-      const id = await api.signupSave({ id: list?.id ?? null, title: title.trim(), voices: vs, areas: allowed, location: loc, lat: loc ? la : null, lng: loc ? ln : null, radius: r, rotating, rotation: rotating ? rot : 30, multiDay: multi });
+      const id = await api.signupSave({ id: list?.id ?? null, title: title.trim(), voices: vs, areas: allowed, location: loc, lat: loc ? la : null, lng: loc ? ln : null, radius: r, rotating, rotation: rotating ? rot : 30, multiDay: multi, firstDay: multi && ask ? askDate : null });
       onSaved(id);
-    } catch (x) { setErr(errMsg(x)); setBusy(false); }
+    } catch (x) {
+      const m = /FIRST_DAY_NEEDED:(\d{4}-\d{2}-\d{2})/.exec(errMsg(x));
+      if (m) { setAsk(true); setAskDate(m[1]!); setErr(''); } else setErr(errMsg(x));
+      setBusy(false);
+    }
   };
 
   return (
@@ -77,11 +84,18 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
         {rotating && (
           <Field label="Change the code every (seconds)" hint="10 to 600. Thirty is a good start."><input className="input" inputMode="numeric" value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} /></Field>
         )}
-        <label className="check big"><input type="checkbox" checked={multi} disabled={Boolean(list && list.entries > 0)} onChange={(e) => setMulti(e.target.checked)} />
+        <label className="check big"><input type="checkbox" checked={multi} onChange={(e) => { setMulti(e.target.checked); setAsk(false); }} />
           <span><b>Track across several days</b><br /><span className="hint">For an event that runs over more dates. You open and close each date, people sign up on the open date, and the same person is recognised on later dates and marked present for each day they come.
-            {list && list.entries > 0 ? ' This can only be changed while the list has no sign-ups.' : list?.multi_day ? ' It can be switched off again only while the list has no sign-ups and no days.' : ''}</span></span></label>
+            {' '}It can be switched off again only while the list has one day or none.</span></span></label>
+        {multi && ask && (
+          <div className="alert warn stack" style={{ gap: 8 }}>
+            <b>This list already has sign-ups.</b>
+            <span className="small">Which day were they made on? Keep this date as the first day, or change it. Everyone already signed up is marked present for it, with the time they signed up. You add the next days afterwards.</span>
+            <input className="input" type="date" value={askDate} onChange={(e) => setAskDate(e.target.value)} aria-label="First day" />
+          </div>
+        )}
         {err && <Alert>{err}</Alert>}
-        <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : multi && ask ? 'Switch on and mark everyone present for this day' : 'Save'}</button>
       </form>
     </Modal>
   );

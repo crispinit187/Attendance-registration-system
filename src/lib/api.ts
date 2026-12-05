@@ -212,11 +212,11 @@ export const api = {
   signupGet: (id: string) => rpc<SignupDetailInfo>('signup_get', { p_id: id }),
   signupSave: (v: {
     id: string | null; title: string; voices: string[]; areas: string[]; location: boolean;
-    lat: number | null; lng: number | null; radius: number; rotating: boolean; rotation: number; multiDay?: boolean;
+    lat: number | null; lng: number | null; radius: number; rotating: boolean; rotation: number; multiDay?: boolean; firstDay?: string | null;
   }) => rpc<string>('signup_save', {
     p_id: v.id, p_title: v.title, p_voices: v.voices, p_areas: v.areas, p_location: v.location,
     p_lat: v.lat, p_lng: v.lng, p_radius: v.radius, p_rotating: v.rotating, p_rotation: v.rotation,
-    p_multi_day: v.multiDay ?? false,
+    p_multi_day: v.multiDay ?? false, p_first_day: v.firstDay ?? null,
   }),
   signupQr: (id: string) => rpc<SignupQrPayload>('signup_qr_payload', { p_id: id }),
   signupSetOpen: (id: string, open: boolean) => rpc('signup_set_open', { p_id: id, p_open: open }),

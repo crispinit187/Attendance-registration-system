@@ -38,5 +38,11 @@ export const joinApi = {
     if (error) throw new Error(error.message);
     return data as JoinResult;
   },
+  /** Existing district names that match what the visitor has typed so far (a few at a time). */
+  suggestDistricts: async (code: string, q: string): Promise<{ id: string; name: string }[]> => {
+    const { data, error } = await joinClient.rpc('signup_suggest_districts', { p_code: code, p_q: q });
+    if (error) return [];
+    return (data ?? []) as { id: string; name: string }[];
+  },
   hasSession: async () => Boolean((await joinClient.auth.getSession()).data.session),
 };

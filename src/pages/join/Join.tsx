@@ -6,7 +6,7 @@ import { contactOk, errMsg, fmtDay, formatContactInput } from '../../lib/format'
 import type { JoinInfo } from '../../lib/types';
 import { Alert, BrandLabel, Icon, Loading } from '../../components/ui';
 import { Turnstile, turnstileEnabled } from '../../components/Turnstile';
-import { Combo } from '../../components/Combobox';
+import { Combo, SuggestInput } from '../../components/Combobox';
 
 const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '' };
 
@@ -146,7 +146,8 @@ export function Join() {
                       options={d.areas.map((a) => ({ id: a.id, label: a.name }))} />
                   </label>
                   <label className="field grow"><span>District</span>
-                    <input className="input" placeholder="Type it in" maxLength={60} autoComplete="off" value={f.district} onChange={(e) => set('district', e.target.value)} />
+                    <SuggestInput kind="district" value={f.district} onChange={(v) => set('district', v)} placeholder="Type your district"
+                      fetcher={(q) => joinApi.suggestDistricts(ticket.current ?? code, q)} />
                   </label>
                 </div>
 
