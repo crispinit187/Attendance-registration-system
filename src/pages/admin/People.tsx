@@ -20,6 +20,7 @@ export function People() {
   const people = useQuery({ queryKey: ['people'], queryFn: api.allPeople, refetchInterval: 30_000 });
   const groups = useQuery({ queryKey: ['district-groups'], queryFn: async () => (await supabase.from('district_groups').select('id,name')).data as { id: string; name: string }[] ?? [] });
   const cgroups = useQuery({ queryKey: ['congregation-groups'], queryFn: async () => (await supabase.from('congregation_groups').select('id,name')).data as { id: string; name: string }[] ?? [] });
+  const links = useQuery({ queryKey: ['structure-links'], queryFn: api.structureLinks, retry: false, staleTime: 60_000 });
   const accounts = useQuery({ queryKey: ['accounts'], queryFn: api.accounts, refetchInterval: 30_000 });
   const [sp] = useSearchParams();
   const [q, setQ] = useState(sp.get('q') ?? '');
@@ -45,6 +46,16 @@ export function People() {
     return new Map((accounts.data ?? []).filter((a) => a.person_id).map((a) => [a.person_id as string, a.disabled ? 'disabled' : st.has(a.id) && !st.get(a.id)!.verified_at ? 'pending' : 'active']));
   }, [accounts.data, statuses.data]);
   const hasAcc = useMemo(() => new Set((accounts.data ?? []).map((a) => a.person_id).filter(Boolean)), [accounts.data]);
+  const differs = (p: Person) => {
+    const l = links.data;
+    if (!l) return '';
+    const bits: string[] = [];
+    const da = p.district_group_id ? l.districts[p.district_group_id] : undefined;
+    if (da && p.area_id && p.area_id !== da) bits.push(`area (the tree says ${aname.get(da) ?? 'another area'})`);
+    const cd = p.congregation_group_id ? l.congregations[p.congregation_group_id] : undefined;
+    if (cd && p.district_group_id && p.district_group_id !== cd) bits.push(`district (the tree says ${gname.get(cd) ?? 'another district'})`);
+    return bits.length ? `Own ${bits.join(' and ')}` : '';
+  };
   const ok = (want: string, have: string) => !want || (want === NOT_SET ? !have : have === want);
   const titleText = (p: Person) => (p.title_id ? (p.title_specify ?? tname.get(p.title_id) ?? '') : '');
   const filtersOn = Boolean(fl.title || fl.area || fl.district || fl.cong || fl.voice || noPhone);
@@ -91,7 +102,7 @@ export function People() {
           <tbody>
             {shown.map((p) => (
               <tr key={p.id}>
-                <td><b>{[p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name].filter(Boolean).join(' ')}</b> {p.archived && <Badge kind="warn">archived</Badge>} {p.from_signup && <Badge kind="accent">from sign-up</Badge>}</td>
+                <td><b>{[p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name].filter(Boolean).join(' ')}</b> {p.archived && <Badge kind="warn">archived</Badge>} {p.from_signup && <Badge kind="accent">from sign-up</Badge>} {differs(p) && <span title={differs(p)}><Badge kind="warn">differs from tree</Badge></span>}</td>
                 <td>{p.area_id ? aname.get(p.area_id) : ''}</td>
                 <td>{p.district_group_id ? gname.get(p.district_group_id) : ''}</td>
                 <td>{p.congregation_group_id ? cname.get(p.congregation_group_id) : ''}</td>

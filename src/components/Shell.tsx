@@ -25,6 +25,7 @@ const ADMIN: Item[] = [
   { to: '/admin/people', label: 'People', icon: 'users' },
   { to: '/admin/accounts', label: 'Accounts', icon: 'shield' },
   { to: '/admin/setup', label: 'Areas, titles and voice parts', icon: 'tag' },
+  { to: '/admin/structure', label: 'Structure', icon: 'map' },
   { to: '/admin/districts', label: 'Districts', icon: 'pin' },
   { to: '/admin/congregations', label: 'Congregations', icon: 'pin' },
   { to: '/admin/titles', label: 'Written titles', icon: 'tag' },

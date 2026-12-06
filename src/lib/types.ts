@@ -252,3 +252,21 @@ export interface GroupMerge {
   people: number; entries: number; variants: string[]; target_exists: boolean; name_free: boolean;
 }
 export interface SplitPerson { id: string; name: string; contact: string | null; hint: boolean; area?: string | null; voice?: string | null }
+
+// ---- Structure: Apostle Area > District > Congregation ----
+export interface StructCong { id: string; name: string; people: number; mismatch: number }
+export interface StructDistrict extends StructCong { congregations: StructCong[] }
+export interface StructArea { id: string; name: string; people: number; mismatch: number; districts: StructDistrict[] }
+export interface StructureTree { areas: StructArea[]; unassigned_districts: StructDistrict[]; unassigned_congregations: StructCong[] }
+export interface StructSuggestion {
+  kind: 'district' | 'congregation'; id: string; name: string; people: number; counted: number;
+  candidates: { id: string; name: string; n: number }[];
+}
+export interface StructMismatch {
+  kind: 'district' | 'congregation'; id: string; name: string; parent_name: string; field: 'area' | 'district';
+  count: number; sample: { name: string; now: string }[];
+}
+export type StructHistory =
+  | { type: 'move'; id: string; kind: 'district' | 'congregation'; child_name: string; from_name: string | null; to_name: string | null; source: 'manual' | 'suggestion'; at: string; by: string | null; can_undo: boolean }
+  | { type: 'align'; id: string; kind: 'district' | 'congregation'; child_name: string; to_name: string; field: 'area' | 'district'; people: number; at: string; by: string | null; can_undo: boolean };
+export interface StructureLinks { districts: Record<string, string>; congregations: Record<string, string> }

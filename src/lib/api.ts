@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { SignupAnalytics } from './signupAnalytics';
+import type { StructHistory, StructMismatch, StructSuggestion, StructureLinks, StructureTree } from './types';
 
 /** What a group of spellings stands for: a district, a congregation, or a written title. */
 export type GroupKind = 'district' | 'congregation' | 'title';
@@ -174,6 +175,18 @@ export const api = {
   groupMerges: (kind: GroupKind) => (kind === 'title' ? rpc<GroupMerge[]>('title_merges_list') : rpc<GroupMerge[]>('group_merges_list', { p_kind: kind })),
   undoGroupMerge: (id: string, kind: GroupKind = 'district') =>
     rpc<{ people: number; entries: number }>(kind === 'title' ? 'undo_title_merge' : 'undo_group_merge', { p_id: id }),
+  // structure tree (Apostle Area > District > Congregation)
+  structureTree: () => rpc<StructureTree>('structure_tree'),
+  structureSuggestions: () => rpc<StructSuggestion[]>('structure_suggestions'),
+  structureSetParent: (kind: 'district' | 'congregation', child: string, parent: string | null, source: 'manual' | 'suggestion' = 'manual') =>
+    rpc<{ changed: boolean; mismatch: number; parent_name: string | null }>('structure_set_parent', { p_kind: kind, p_child: child, p_parent: parent, p_source: source }),
+  structureLeave: (kind: 'district' | 'congregation', child: string) => rpc<void>('structure_leave', { p_kind: kind, p_child: child }),
+  structureHistory: () => rpc<StructHistory[]>('structure_history'),
+  undoStructureMove: (id: string) => rpc('undo_structure_move', { p_id: id }),
+  structureMismatches: () => rpc<StructMismatch[]>('structure_mismatches'),
+  structureAlign: (kind: 'district' | 'congregation', child: string) => rpc<{ updated: number }>('structure_align', { p_kind: kind, p_child: child }),
+  undoStructureAlign: (id: string) => rpc<{ people: number; skipped: number }>('undo_structure_align', { p_id: id }),
+  structureLinks: () => rpc<StructureLinks>('structure_links'),
   // titles people wrote in their own words (grouped like districts)
   titleGroups: () => rpc<DistrictGroup[]>('title_groups_list'),
   renameTitleGroup: (id: string, name: string) => rpc('rename_title_group', { p_id: id, p_name: name }),

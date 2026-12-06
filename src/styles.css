@@ -634,3 +634,18 @@ select, .input { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .field .input, .field .choice, .field .choices, .field > span:first-child, .field-err { transition: none; }
 }
+
+/* Structure page: tree with smooth open and close, review cards */
+.tr-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; flex-wrap: wrap; transition: background .15s; }
+.tr-row:hover { background: var(--surface2); }
+.tr-chev { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; padding: 0; }
+.tr-chev svg { transition: transform .28s var(--ease); }
+.tr-node.open > .tr-row .tr-chev svg { transform: rotate(90deg); }
+.tr-kids { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s var(--ease), opacity .25s var(--ease); }
+.tr-node.open > .tr-kids { grid-template-rows: 1fr; opacity: 1; }
+.tr-kids > div { overflow: hidden; min-height: 0; padding-left: 26px; }
+.rv-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--border); transition: opacity .28s var(--ease), transform .28s var(--ease); }
+.rv-card.out { opacity: 0; transform: translateY(-6px); }
+.rv-bar { height: 6px; border-radius: 3px; background: var(--surface2); display: flex; overflow: hidden; }
+.rv-bar i { display: block; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .tr-kids, .tr-chev svg, .rv-card, .tr-row { transition: none; } }
