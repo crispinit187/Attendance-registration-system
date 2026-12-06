@@ -4,6 +4,8 @@ import { api } from '../../lib/api';
 import { errMsg } from '../../lib/format';
 import type { DistrictGroup } from '../../lib/types';
 import { Alert, ConfirmDialog, Field, Loading, Modal, useToast } from '../../components/ui';
+import { MergeHistory } from '../../components/MergeHistory';
+import { SplitDistrict } from '../../components/SplitDistrict';
 
 export function Districts() {
   const qc = useQueryClient();
@@ -13,12 +15,13 @@ export function Districts() {
   const [name, setName] = useState('');
   const [merge, setMerge] = useState<DistrictGroup | null>(null);
   const [target, setTarget] = useState<DistrictGroup | null>(null);
-  const reload = () => { void qc.invalidateQueries({ queryKey: ['districts'] }); void qc.invalidateQueries({ queryKey: ['district-groups'] }); };
+  const [split, setSplit] = useState<DistrictGroup | null>(null);
+  const reload = () => { void qc.invalidateQueries({ queryKey: ['districts'] }); void qc.invalidateQueries({ queryKey: ['district-groups'] }); void qc.invalidateQueries({ queryKey: ['group-merges'] }); void qc.invalidateQueries({ queryKey: ['people'] }); };
   if (q.isLoading) return <div className="page wide"><Loading /></div>;
   return (
     <div className="page wide stack">
       <h1>Districts</h1>
-      <p className="muted">Members type districts in their own way. Similar spellings are grouped automatically (for example “Kitwe”, “kitwe ” and “Kitwee”). Rename a group to fix its official name, or merge two groups that are really the same place.</p>
+      <p className="muted">Members type districts in their own way. Similar spellings are grouped automatically (for example “Kitwe”, “kitwe ” and “Kitwee”). Rename a group to fix its official name, merge two groups that are really the same place, or split a group that joined two different places. Every merge can be undone below.</p>
       {q.error && <Alert>{errMsg(q.error)}</Alert>}
       <div className="table-wrap">
         <table className="tbl">
@@ -31,6 +34,7 @@ export function Districts() {
                 <td className="row" style={{ flexWrap: 'nowrap' }}>
                   <button className="btn small" onClick={() => { setRename(g); setName(g.name); }}>Rename</button>
                   <button className="btn small ghost" onClick={() => { setMerge(g); setTarget(null); }}>Merge…</button>
+                  <button className="btn small ghost" onClick={() => setSplit(g)}>Split…</button>
                 </td>
               </tr>
             ))}
@@ -38,6 +42,8 @@ export function Districts() {
           </tbody>
         </table>
       </div>
+      <MergeHistory kind="district" onDone={reload} />
+      {split && <SplitDistrict group={split} onClose={() => setSplit(null)} onDone={(m) => { setSplit(null); reload(); toast(m); }} />}
       {rename && (
         <Modal title="Rename district" onClose={() => setRename(null)}>
           <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { await api.renameDistrict(rename.id, name.trim()); setRename(null); reload(); toast('Renamed.'); } catch (x) { toast(errMsg(x)); } }}>

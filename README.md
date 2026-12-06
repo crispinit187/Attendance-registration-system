@@ -203,3 +203,8 @@ Late marks stay admin-only, so they appear only on the admin dashboard.
 - People created this way carry a "from sign-up" label, and the People page has an "Only from sign-ups" filter. Spelling mistakes show up on the Possible duplicates page and can be merged there.
 - `32` does the same for the sign-ups that were already in the system. It is safe to run more than once.
 - Merging two districts now also moves the sign-up entries, which fixes the "violates foreign key constraint" error.
+
+## Undo a merge, split a district, stricter spelling match (run `33_district_undo_split.sql` after 32)
+- Every district and congregation merge is now remembered, with no time limit. The Districts and Congregations pages list earlier merges, each with an Undo that brings the group back with the people, sign-ups and spellings that were moved. Anyone edited or moved again since stays where they are. Merges done before this update cannot be undone, because nothing was recorded.
+- Districts has a Split button for a district that wrongly joined two places: name the new district, tick the spellings that belong to it, and choose the people. People who attended while it still had that name are ticked for you.
+- The automatic spelling match no longer joins names that differ by a whole extra word, so "Lusaka Middle West" is no longer treated as "Lusaka West". Typing slips and the same words in another order still match. Congregations follow the same rule.

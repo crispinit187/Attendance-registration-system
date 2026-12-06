@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { errMsg } from '../../lib/format';
 import type { DistrictGroup } from '../../lib/types';
 import { Alert, ConfirmDialog, Field, Loading, Modal, useToast } from '../../components/ui';
+import { MergeHistory } from '../../components/MergeHistory';
 
 export function Congregations() {
   const qc = useQueryClient();
@@ -13,7 +14,7 @@ export function Congregations() {
   const [name, setName] = useState('');
   const [merge, setMerge] = useState<DistrictGroup | null>(null);
   const [target, setTarget] = useState<DistrictGroup | null>(null);
-  const reload = () => { void qc.invalidateQueries({ queryKey: ['congregations'] }); void qc.invalidateQueries({ queryKey: ['congregation-groups'] }); };
+  const reload = () => { void qc.invalidateQueries({ queryKey: ['congregations'] }); void qc.invalidateQueries({ queryKey: ['congregation-groups'] }); void qc.invalidateQueries({ queryKey: ['group-merges'] }); void qc.invalidateQueries({ queryKey: ['people'] }); };
   if (q.isLoading) return <div className="page wide"><Loading /></div>;
   return (
     <div className="page wide stack">
@@ -38,6 +39,7 @@ export function Congregations() {
           </tbody>
         </table>
       </div>
+      <MergeHistory kind="congregation" onDone={reload} />
       {rename && (
         <Modal title="Rename congregation" onClose={() => setRename(null)}>
           <form className="stack" onSubmit={async (e) => { e.preventDefault(); try { await api.renameCongregation(rename.id, name.trim()); setRename(null); reload(); toast('Renamed.'); } catch (x) { toast(errMsg(x)); } }}>

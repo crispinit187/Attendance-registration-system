@@ -245,3 +245,10 @@ export interface RoleDash {
   focus: { id: string; title: string; areas: { name: string; n: number }[]; voices: { name: string; n: number }[] } | null;
   signup_focus: AdminDash['signup_focus'];
 }
+
+/** A district or congregation merge that can be undone. */
+export interface GroupMerge {
+  id: string; from_name: string; to_name: string; merged_at: string; by: string | null;
+  people: number; entries: number; variants: string[]; target_exists: boolean; name_free: boolean;
+}
+export interface SplitPerson { id: string; name: string; contact: string | null; hint: boolean }

@@ -4,7 +4,7 @@ import type {
   Account, AccountStatus, DuplicatePair, ImportMap, ImportResult, ImportRowIn, TrackerAnalytics, TrackerCard, TrackerEvent, TrackerGrid, TrackerPersonInput, AttendanceRow, AuditFilter, AuditRow, LateMark, PersonHistory, RecentAction, SyncResult, Breakdown, DistrictGroup, EventRow, Grant, HistoryRow, ListRow,
   Lookup, OpenList, PasteResult, PasteRowIn, Person, PersonCard, PresentRow, ProfileInput, QrPayload,
   SignupDetailInfo, SignupEntry, SignupListRow, SignupMatch, SignupQrPayload, TeamMember,
-  ReviewItem, ReviewPick, AdminDash, RoleDash, SignupAddResult, SignupGrid, SignupPersonHit,
+  ReviewItem, ReviewPick, AdminDash, RoleDash, GroupMerge, SplitPerson, SignupAddResult, SignupGrid, SignupPersonHit,
 } from './types';
 
 async function fn(action: string, id: string) {
@@ -161,6 +161,11 @@ export const api = {
   districts: () => rpc<DistrictGroup[]>('district_overview'),
   renameDistrict: (id: string, name: string) => rpc('rename_district', { p_id: id, p_name: name }),
   mergeDistricts: (from: string, to: string) => rpc('merge_districts', { p_from: from, p_to: to }),
+  groupMerges: (kind: 'district' | 'congregation') => rpc<GroupMerge[]>('group_merges_list', { p_kind: kind }),
+  undoGroupMerge: (id: string) => rpc<{ people: number; entries: number }>('undo_group_merge', { p_id: id }),
+  districtSplitPeople: (group: string, name: string) => rpc<SplitPerson[]>('district_split_people', { p_group: group, p_name: name }),
+  splitDistrict: (from: string, name: string, variants: string[], people: string[]) =>
+    rpc<{ name: string; people: number; entries: number; spellings: number }>('split_district', { p_from: from, p_name: name, p_variants: variants, p_people: people }),
   auditSearch: (f: AuditFilter) => rpc<AuditRow[]>('audit_search', { p_q: f.q || null, p_action: f.action || null, p_from: f.from || null, p_to: f.to || null, p_limit: f.limit ?? 300 }),
   recentActions: (before?: string) => rpc<RecentAction[]>('my_recent_actions', { p_limit: 40, p_before: before ?? null }),
   undoAction: (id: string) => rpc('undo_action', { p_id: id }),
