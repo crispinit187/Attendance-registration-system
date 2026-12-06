@@ -245,3 +245,7 @@ The admin menu has a **Structure** page. Each district sits under one Apostle Ar
 - **People who say something different:** after a move, some people's own area (or district) still shows the old one. They are listed with a one-tap **Update** to set them to what the tree says. Nothing is changed automatically, and the person form shows no warnings. On People, such a record carries a small "differs from tree" badge.
 - **Earlier changes:** every placement, move and update is recorded (what, who, when) with an **Undo**. A move can be undone as long as the group has not been moved again since.
 - Merging two districts (or congregations) now carries the children over to the one that remains, which also takes the parent when it had none.
+
+## Correcting someone from the sign-ups section now corrects People too (run `38_signup_edit_updates_person.sql` after 37)
+
+Editing a sign-up used to change only the sign-up entry, so the person in People kept the old area (or district, title, voice part, phone, name) and the Structure page flagged them again. Now every field the edit actually changed is also changed on the linked person; fields you did not touch are left alone. Past attendance and other sign-up lists keep what they were saved with, and the audit log notes that the person was updated. People who were edited before this update and are still out of step appear under "People who say something different from the tree" on the Structure page, with an Update button.

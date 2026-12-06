@@ -261,7 +261,7 @@ export const api = {
   signupPaste: (list: string, rows: PasteRowIn[], commit: boolean) =>
     rpc<PasteResult>('signup_paste', { p_list: list, p_rows: rows, p_commit: commit }),
   signupUpdate: (id: string, p: ProfileInput, force: boolean) =>
-    rpc<{ status: 'saved' | 'similar' | 'already'; matches?: SignupMatch[] }>('signup_edit_entry', { p_id: id, ...profileArgs(p), p_force: force }),
+    rpc<{ status: 'saved' | 'similar' | 'already'; matches?: SignupMatch[]; person_updated?: boolean }>('signup_edit_entry', { p_id: id, ...profileArgs(p), p_force: force }),
   signupRemove: (id: string, reason: string) => rpc('signup_remove_entry', { p_id: id, p_reason: reason }),
   signupDeleteEntry: (id: string) => rpc('signup_delete_entry', { p_id: id }),
   signupRestore: (id: string) => rpc('signup_restore_entry', { p_id: id }),

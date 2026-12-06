@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
@@ -18,6 +19,7 @@ export interface EditTarget {
  */
 export function EditPersonDialog({ target, list, onClose, onSaved }: { target: EditTarget; list: SignupDetailInfo; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
+  const qc = useQueryClient();
   const { account } = useAuth();
   const [pending, setPending] = useState<{ v: ProfileInput; status: string; matches: SignupMatch[] } | null>(null);
   const [err, setErr] = useState('');
@@ -30,13 +32,16 @@ export function EditPersonDialog({ target, list, onClose, onSaved }: { target: E
     setErr('');
     try {
       const r = await api.signupUpdate(target.id, v, force);
-      if (r.status === 'saved') onSaved(); else setPending({ v, status: r.status, matches: r.matches ?? [] });
+      if (r.status === 'saved') {
+        for (const k of ['people', 'structure-mismatches', 'structure-tree', 'structure-suggestions', 'structure-links']) void qc.invalidateQueries({ queryKey: [k] });
+        onSaved();
+      } else setPending({ v, status: r.status, matches: r.matches ?? [] });
     } catch (e) { setErr(errMsg(e)); }
   };
   return (
     <Modal title="Edit sign-up" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <p className="muted small" style={{ margin: 0 }}>Correct anything that was typed wrongly. The change is saved in the audit log with the old and the new value.</p>
+        <p className="muted small" style={{ margin: 0 }}>Correct anything that was typed wrongly. If this person is also in People, what you change here is changed there too. Past attendance keeps what it was saved with. The change is saved in the audit log with the old and the new value.</p>
         {hidden && <p className="muted small" style={{ margin: 0 }}>Phone numbers are hidden for registrars. Leave the phone box empty to keep the current number, or type a new one to replace it.</p>}
         {err && <Alert>{err}</Alert>}
         <PersonForm relaxed initial={init} submitLabel="Save changes" voiceIds={list.voice_part_ids} areaIds={list.allowed_area_ids} onSubmit={(v) => save(v, false)}
