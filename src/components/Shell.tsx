@@ -27,6 +27,7 @@ const ADMIN: Item[] = [
   { to: '/admin/setup', label: 'Areas, titles and voice parts', icon: 'tag' },
   { to: '/admin/districts', label: 'Districts', icon: 'pin' },
   { to: '/admin/congregations', label: 'Congregations', icon: 'pin' },
+  { to: '/admin/titles', label: 'Written titles', icon: 'tag' },
   { to: '/admin/audit', label: 'Audit log', icon: 'log' },
   { to: '/admin/exports', label: 'Exports', icon: 'down' },
 ];

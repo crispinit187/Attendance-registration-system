@@ -7,6 +7,8 @@ import { hourLabel, pct } from './trackerStats';
 export interface Counted { name: string; n: number }
 export interface SignupAnalytics {
   title: string; multi_day: boolean; day: string | null; day_count: number;
+  /** The days chosen (dates), when not every day is shown; and the areas chosen, with "Not set" if picked. */
+  day_dates?: string[] | null; area_filter?: string[] | null;
   total: number; pending: number; with_phone: number; matched: number; forced: number;
   districts: Counted[]; areas: Counted[]; voices: Counted[]; titles: Counted[];
   sources: Partial<Record<'public' | 'staff' | 'paste', number>>;
@@ -22,7 +24,8 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 /** A plain sentence you can read out or paste into a message. */
 export function signupHeadline(a: SignupAnalytics): string {
   if (!a.total) return a.pending ? `Nobody is confirmed yet on ${a.title}; ${people(a.pending)} waiting for review.` : `Nobody has signed up for ${a.title} yet.`;
-  const when = a.multi_day ? (a.day ? `on ${fmtDay(a.day, true)}` : `across ${a.day_count} ${a.day_count === 1 ? 'day' : 'days'}`) : '';
+  const picked = a.day_dates?.length ?? 0;
+  const when = a.multi_day ? (a.day ? `on ${fmtDay(a.day, true)}` : picked > 1 ? `on ${picked} chosen days` : `across ${a.day_count} ${a.day_count === 1 ? 'day' : 'days'}`) : '';
   const d = real(a.districts)[0], v = real(a.voices)[0];
   const bits = [`${people(a.total)} ${a.multi_day ? (a.day ? 'were present' : 'came') : 'signed up'} ${when}`.replace(/\s+/g, ' ').trim() + ` (${a.title}).`];
   if (d) bits.push(`${d.name} led with ${d.n}, ${pct(d.n, a.total)}%.`);
@@ -35,7 +38,7 @@ export function signupHeadline(a: SignupAnalytics): string {
 export function signupFigures(a: SignupAnalytics): [string, string][] {
   const busiest = [...a.days].sort((x, y) => y.present - x.present)[0];
   const f: [string, string][] = [['People', String(a.total)]];
-  f.push(a.multi_day ? ['Days', String(a.day_count)] : ['Busiest day', busiest ? `${fmtDay(busiest.day)} · ${busiest.present}` : '-']);
+  f.push(a.multi_day ? ['Days', String(a.day_dates?.length ?? a.day_count)] : ['Busiest day', busiest ? `${fmtDay(busiest.day)} · ${busiest.present}` : '-']);
   f.push(['Districts', String(real(a.districts).length)], ['Left a phone number', `${pct(a.with_phone, a.total)}%`]);
   if (a.multi_day && a.returning) f.push(a.day ? ['New today', String(a.returning.new_today ?? 0)] : ['Came every day', String(a.returning.every)]);
   f.push(a.multi_day ? ['Waiting for review', String(a.pending)] : ['Possible duplicates', String(a.forced)]);
@@ -44,12 +47,16 @@ export function signupFigures(a: SignupAnalytics): [string, string][] {
 
 const rows = (list: Counted[], total: number) => list.map((r) => [r.name, r.n, `${pct(r.n, total)}%`]);
 
-export const scopeOf = (a: SignupAnalytics) => (a.day ? fmtDay(a.day, true) : a.multi_day ? 'All days' : 'All sign-ups');
+export const scopeOf = (a: SignupAnalytics) => {
+  const n = a.day_dates?.length ?? 0;
+  const base = a.day ? fmtDay(a.day, true) : n > 1 ? `${n} chosen days` : a.multi_day ? 'All days' : 'All sign-ups';
+  return a.area_filter?.length ? `${base}  \u00b7  Areas: ${a.area_filter.join(', ')}` : base;
+};
 
 /** The larger set of figures shown on the first page of a report. */
 export function reportFigures(a: SignupAnalytics): Fig[] {
   const busiest = [...a.days].sort((x, y) => y.present - x.present)[0];
-  const f: Fig[] = [{ value: String(a.total), label: 'People' }, { value: String(a.multi_day ? a.day_count : a.days.length), label: a.multi_day ? 'Days' : 'Dates' },
+  const f: Fig[] = [{ value: String(a.total), label: 'People' }, { value: String(a.multi_day ? (a.day_dates?.length ?? a.day_count) : a.days.length), label: a.multi_day ? 'Days' : 'Dates' },
     { value: String(real(a.districts).length), label: 'Districts' }, { value: `${pct(a.with_phone, a.total)}%`, label: 'Left a phone number' }];
   if (busiest) f.push({ value: String(busiest.present), label: `Busiest day (${fmtDay(busiest.day)})` });
   if (a.multi_day && a.returning) {
@@ -64,6 +71,7 @@ const notesFor = (a: SignupAnalytics) => [
   ...(a.multi_day ? ['People waiting for review are left out of every figure until a manager confirms them.'] : []),
   'Spellings of districts are grouped automatically, so small typing differences count as one place.',
   ...(a.districts.some((d) => d.name === 'Not set') ? ['Where a person gave no district, they appear as \u201cNot set\u201d.'] : []),
+  ...(a.area_filter?.length ? [`Only people in these areas are counted: ${a.area_filter.join(', ')}.`] : []),
   'Times are shown in Lusaka time.',
 ];
 
@@ -124,7 +132,7 @@ export function analyticsSummaryRows(a: SignupAnalytics): [string, string | numb
 }
 
 export async function exportSignupAnalytics(a: SignupAnalytics, format: 'xlsx' | 'pdf') {
-  const name = safeName(`${a.title} - analytics${a.day ? ` - ${a.day}` : ''}`);
+  const name = safeName(`${a.title} - analytics${a.day ? ` - ${a.day}` : (a.day_dates?.length ?? 0) > 1 ? ' - chosen days' : ''}${a.area_filter?.length ? ' - chosen areas' : ''}`);
   if (format === 'xlsx') { await saveBook(`${name}.xlsx`, [summarySheet(analyticsSummaryRows(a)), ...analyticsSheets(a)]); return; }
   (await analyticsReport(a)).save(`${name}.pdf`);
 }

@@ -218,3 +218,11 @@ Late marks stay admin-only, so they appear only on the admin dashboard.
 ## Search and "Not set" filters on sign-ups and People (no SQL to run)
 
 The sign-up Entries tab and the multi-day Days grid search every field (name, title, area, district, voice part, and phone for staff who may see it) and have Title, Area, Voice part and District filters, each with a "Not set" choice for people who left that field empty. People has the same kind of filters (title, area, district, congregation, voice part) and a "No phone number" box. A title is optional, so "Not set" is a normal value, not an error. In the sign-up analytics, "Not set" on any bar can be tapped to see who left that field empty, with an Edit button to fill it in if it is known.
+
+## Area and day pickers, Exports page, written titles (run `35_analytics_filters_and_people_export.sql` after 34, then `36_title_groups.sql`)
+
+- **Analytics:** the day picker now allows one, several or all days, and there is an Area picker (several areas, plus "Not set"). The figures, charts, PDF and Excel all follow the choice.
+- **At a glance (Days tab):** choose which days the figures and bars cover.
+- **Exports:** every export (attendance list, whole event, sign-up entries, multi-day grid, analytics and People) has an Area picker, and the file says which areas it covers. The Exports page has three sections: Attendance, Sign-up lists and People (admins). People exports are recorded in the audit log.
+- **Written titles** (admin menu): titles people type themselves (for titles that ask for details) are grouped like districts. Similar spellings join one group, a group can be renamed or merged, people can be moved to another title from the number on each row, and every merge or move can be undone. The written title is always saved as the group's name. SQL 36 groups the titles already in People and sign-ups when it runs; it is safe to run again. A group that joined two different titles is fixed by moving the wrongly joined people to a new title.
+- **Group and split dialogs** now label each detail: Area, Voice and Phone.

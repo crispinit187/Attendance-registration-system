@@ -7,6 +7,10 @@ import { SOURCE_LABEL, exportSignupAnalytics, signupFigures, signupHeadline, typ
 import type { SignupDay, SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading } from '../../components/ui';
 import { NotSetDialog } from './NotSetDialog';
+import { DayChips } from '../../components/DayChips';
+import { AreaChips } from '../../components/AreaChips';
+import { useLookups } from '../../lib/auth';
+import { areaIds } from '../../lib/areaFilter';
 import type { FilterKey } from '../../lib/entryFilter';
 
 // Blue, teal, red and slate only (no gold in these charts)
@@ -66,13 +70,16 @@ function Donut({ parts }: { parts: { label: string; n: number }[] }) {
 }
 
 /** Figures and charts for one sign-up list, for all days or a single day, with a PDF report and an Excel file. */
-export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: SignupDay[] }) {
-  const [day, setDay] = useState<string>('');
+export function AnalyticsTab({ list, days: dayOptions }: { list: SignupDetailInfo; days: SignupDay[] }) {
+  const [days, setDays] = useState<string[]>([]);
+  const [areas, setAreas] = useState<string[]>([]);
+  const { areas: lookupAreas } = useLookups();
+  const aid = areaIds(areas, lookupAreas);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [notSet, setNotSet] = useState<FilterKey | null>(null);
   const q = useQuery({
-    queryKey: ['signup-analytics', list.id, day], queryFn: () => api.signupAnalytics(list.id, day || null),
+    queryKey: ['signup-analytics', list.id, days, areas], queryFn: () => api.signupAnalytics(list.id, days, aid.ids, aid.unset),
     refetchInterval: 30_000, placeholderData: (prev) => prev,
   });
   if (q.isLoading) return <Loading />;
@@ -84,7 +91,7 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
   const parts = (['public', 'staff', 'paste'] as const).map((k) => ({ label: SOURCE_LABEL[k]!, n: a.sources[k] ?? 0 })).filter((p) => p.n > 0);
   const run = async (format: 'xlsx' | 'pdf') => {
     setErr(''); setBusy(format);
-    try { await api.logExport('signup', list.id, format, { analytics: true, day: day || null }); await exportSignupAnalytics(a, format); }
+    try { await api.logExport('signup', list.id, format, { analytics: true, days: days.length || 'all', areas: areas.length ? areas : 'all' }); await exportSignupAnalytics(a, format); }
     catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
 
@@ -93,17 +100,15 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
       <div className="row between">
         <h2 style={{ margin: 0 }}>Analytics</h2>
         <div className="row">
-          {list.multi_day && (
-            <select className="input" style={{ width: 'auto', maxWidth: '100%' }} value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day">
-              <option value="">All days</option>
-              {days.map((d) => <option key={d.id} value={d.id}>{fmtDay(d.day, true)}</option>)}
-            </select>
-          )}
           <button className="btn" disabled={!!busy || !a.total} onClick={() => void run('pdf')}>{busy === 'pdf' ? 'Preparing…' : 'PDF report'}</button>
           <button className="btn" disabled={!!busy || !a.total} onClick={() => void run('xlsx')}>{busy === 'xlsx' ? 'Preparing…' : 'Excel'}</button>
         </div>
       </div>
       {err && <Alert>{err}</Alert>}
+      <div className="card flat stack" style={{ gap: 12 }}>
+        {list.multi_day && <DayChips days={dayOptions} value={days} onChange={setDays} />}
+        <AreaChips value={areas} onChange={setAreas} only={list.allowed_area_ids} />
+      </div>
 
       <p className="headline" style={{ margin: 0 }}>{signupHeadline(a)}</p>
       <div className="statrow">{figs.map(([label, value]) => <div className="stat" key={label}><b>{value}</b><span>{label}</span></div>)}</div>
@@ -155,7 +160,7 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
           {[a.districts, a.areas, a.voices, a.titles].some((l) => l.some((d) => d.name === 'Not set')) && <li>Where someone left a field empty it shows as “Not set”. Tap it to see who.</li>}
         </ul>
       </Block>
-      {notSet && <NotSetDialog list={list} field={notSet} day={day} onClose={() => setNotSet(null)} />}
+      {notSet && <NotSetDialog list={list} field={notSet} days={days} areas={areas} onClose={() => setNotSet(null)} />}
     </div>
   );
 }

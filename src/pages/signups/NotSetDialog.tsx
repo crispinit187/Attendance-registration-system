@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg } from '../../lib/format';
 import { useLookups } from '../../lib/auth';
+import { areaPass } from '../../lib/areaFilter';
 import { valueOf, type EntryLike, type FilterKey } from '../../lib/entryFilter';
 import type { SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading, Modal, useToast } from '../../components/ui';
@@ -13,23 +14,23 @@ export const FIELD_NAME: Record<FilterKey, string> = { title: 'title', area: 'ar
 type Row = EntryLike & EditTarget & { id: string };
 
 /** The people behind a "Not set" bar in the analytics: who left that field empty, with a quick way to fill it in. */
-export function NotSetDialog({ list, field, day, onClose }: { list: SignupDetailInfo; field: FilterKey; day: string; onClose: () => void }) {
+export function NotSetDialog({ list, field, days, areas, onClose }: { list: SignupDetailInfo; field: FilterKey; days: string[]; areas: string[]; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { titles } = useLookups();
   const tnames = useMemo(() => new Map(titles.map((t) => [t.id, t.name])), [titles]);
   const [editing, setEditing] = useState<Row | null>(null);
   const q = useQuery({
-    queryKey: ['signup-notset', list.id, day],
+    queryKey: ['signup-notset', list.id, days],
     queryFn: async (): Promise<Row[]> => {
       if (list.multi_day) {
         const g = await api.signupGrid(list.id);
-        return g.rows.filter((r) => r.status !== 'pending' && (!day || r.marks[day])) as Row[];
+        return g.rows.filter((r) => r.status !== 'pending' && (!days.length || days.some((d) => r.marks[d]))) as Row[];
       }
       return (await api.signupEntries(list.id, false)) as Row[];
     },
   });
-  const rows = (q.data ?? []).filter((r) => valueOf(r, field, tnames) === '');
+  const rows = (q.data ?? []).filter((r) => valueOf(r, field, tnames) === '' && areaPass(r.area, areas));
   const refresh = () => {
     for (const k of ['signup-notset', 'signup-analytics', 'signup-entries', 'signup-grid']) void qc.invalidateQueries({ queryKey: [k] });
   };

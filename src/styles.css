@@ -618,3 +618,7 @@ select, .input { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .dash-tile { transition: none; } }
 .bottomnav.six { padding: 8px 4px 12px; justify-content: stretch; }
 .bottomnav.six a, .bottomnav.six button { flex: 1 1 0; min-width: 0; font-size: 11px; }
+
+/* Chips that pick areas or days change colour smoothly */
+.chips .chip { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+@media (prefers-reduced-motion: reduce) { .chips .chip { transition: none; } }

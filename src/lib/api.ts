@@ -1,5 +1,8 @@
 import { supabase } from './supabase';
 import type { SignupAnalytics } from './signupAnalytics';
+
+/** What a group of spellings stands for: a district, a congregation, or a written title. */
+export type GroupKind = 'district' | 'congregation' | 'title';
 import type {
   Account, AccountStatus, DuplicatePair, ImportMap, ImportResult, ImportRowIn, TrackerAnalytics, TrackerCard, TrackerEvent, TrackerGrid, TrackerPersonInput, AttendanceRow, AuditFilter, AuditRow, LateMark, PersonHistory, RecentAction, SyncResult, Breakdown, DistrictGroup, EventRow, Grant, HistoryRow, ListRow,
   Lookup, OpenList, PasteResult, PasteRowIn, Person, PersonCard, PresentRow, ProfileInput, QrPayload,
@@ -161,12 +164,20 @@ export const api = {
   districts: () => rpc<DistrictGroup[]>('district_overview'),
   renameDistrict: (id: string, name: string) => rpc('rename_district', { p_id: id, p_name: name }),
   mergeDistricts: (from: string, to: string) => rpc('merge_districts', { p_from: from, p_to: to }),
-  movePeopleGroup: (kind: 'district' | 'congregation', people: string[], to: string | null, newName: string | null) =>
-    rpc<{ moved: number; to_id: string; to_name: string; created: boolean }>('move_people_group', { p_kind: kind, p_people: people, p_to: to, p_new_name: newName }),
-  peopleMoves: (kind: 'district' | 'congregation') => rpc<unknown[]>('people_moves_list', { p_kind: kind }),
-  undoPeopleMove: (id: string) => rpc<{ people: number; skipped: number }>('undo_people_move', { p_id: id }),
-  groupMerges: (kind: 'district' | 'congregation') => rpc<GroupMerge[]>('group_merges_list', { p_kind: kind }),
-  undoGroupMerge: (id: string) => rpc<{ people: number; entries: number }>('undo_group_merge', { p_id: id }),
+  movePeopleGroup: (kind: GroupKind, people: string[], to: string | null, newName: string | null) =>
+    kind === 'title'
+      ? rpc<{ moved: number; to_id: string; to_name: string; created: boolean }>('move_people_title', { p_people: people, p_to: to, p_new_name: newName })
+      : rpc<{ moved: number; to_id: string; to_name: string; created: boolean }>('move_people_group', { p_kind: kind, p_people: people, p_to: to, p_new_name: newName }),
+  peopleMoves: (kind: GroupKind) => (kind === 'title' ? rpc<unknown[]>('title_moves_list') : rpc<unknown[]>('people_moves_list', { p_kind: kind })),
+  undoPeopleMove: (id: string, kind: GroupKind = 'district') =>
+    rpc<{ people: number; skipped: number }>(kind === 'title' ? 'undo_title_move' : 'undo_people_move', { p_id: id }),
+  groupMerges: (kind: GroupKind) => (kind === 'title' ? rpc<GroupMerge[]>('title_merges_list') : rpc<GroupMerge[]>('group_merges_list', { p_kind: kind })),
+  undoGroupMerge: (id: string, kind: GroupKind = 'district') =>
+    rpc<{ people: number; entries: number }>(kind === 'title' ? 'undo_title_merge' : 'undo_group_merge', { p_id: id }),
+  // titles people wrote in their own words (grouped like districts)
+  titleGroups: () => rpc<DistrictGroup[]>('title_groups_list'),
+  renameTitleGroup: (id: string, name: string) => rpc('rename_title_group', { p_id: id, p_name: name }),
+  mergeTitleGroups: (from: string, to: string) => rpc('merge_title_groups', { p_from: from, p_to: to }),
   districtSplitPeople: (group: string, name: string) => rpc<SplitPerson[]>('district_split_people', { p_group: group, p_name: name }),
   splitDistrict: (from: string, name: string, variants: string[], people: string[]) =>
     rpc<{ name: string; people: number; entries: number; spellings: number }>('split_district', { p_from: from, p_name: name, p_variants: variants, p_people: people }),
@@ -258,7 +269,10 @@ export const api = {
   // multi-day sign-ups
   roleDashboard: (event: string | null) => rpc<RoleDash>('role_dashboard', { p_event: event }),
   adminDashboard: (event: string | null) => rpc<AdminDash>('admin_dashboard', { p_event: event }),
-  signupAnalytics: (list: string, day: string | null) => rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_day: day }),
+  /** days: the days to look at (null or empty = all); areaIds and areaUnset pick areas (none = every area). */
+  signupAnalytics: (list: string, days: string[] | null, areaIds: string[] = [], areaUnset = false) =>
+    rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_days: days?.length ? days : null, p_areas: areaIds.length ? areaIds : null, p_area_unset: areaUnset }),
+  logPeopleExport: (format: string, details: Record<string, unknown> = {}) => rpc('log_people_export', { p_format: format, p_details: details }),
   signupGrid: (list: string) => rpc<SignupGrid>('signup_grid', { p_list: list }),
   signupDayAdd: (list: string, day: string) => rpc<string>('signup_day_add', { p_list: list, p_day: day }),
   signupDayOpen: (day: string, open: boolean) => rpc('signup_day_set_open', { p_day: day, p_open: open }),

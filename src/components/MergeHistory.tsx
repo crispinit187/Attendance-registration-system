@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, type GroupKind } from '../lib/api';
 import type { GroupMerge } from '../lib/types';
 import { ConfirmDialog, useToast } from './ui';
 
-/** Earlier merges of districts or congregations, each with an Undo. There is no time limit. */
-export function MergeHistory({ kind, onDone }: { kind: 'district' | 'congregation'; onDone: () => void }) {
+/** Earlier merges of districts, congregations or titles, each with an Undo. There is no time limit. */
+export function MergeHistory({ kind, onDone }: { kind: GroupKind; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const word = kind === 'district' ? 'district' : 'congregation';
+  const word = kind;
   const q = useQuery({ queryKey: ['group-merges', kind], queryFn: () => api.groupMerges(kind) });
   const [undo, setUndo] = useState<GroupMerge | null>(null);
   const rows = q.data ?? [];
@@ -32,7 +32,7 @@ export function MergeHistory({ kind, onDone }: { kind: 'district' | 'congregatio
         <ConfirmDialog title={`Undo the merge of “${undo.from_name}”?`} confirmLabel="Undo merge" onClose={() => setUndo(null)}
           body={<p><b>{undo.from_name}</b> comes back as its own {word}. The {undo.people} {undo.people === 1 ? 'person' : 'people'} and the spellings that were moved go back to it, and {undo.to_name} keeps everyone else.</p>}
           onConfirm={async () => {
-            const r = await api.undoGroupMerge(undo.id);
+            const r = await api.undoGroupMerge(undo.id, kind);
             toast(`Restored “${undo.from_name}” with ${r.people} ${r.people === 1 ? 'person' : 'people'}.`);
             void qc.invalidateQueries({ queryKey: ['group-merges'] });
             onDone();

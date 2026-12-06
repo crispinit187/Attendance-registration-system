@@ -48,7 +48,7 @@ export function SplitDistrict({ group, onClose, onDone }: { group: DistrictGroup
             {shown.map((p) => (
               <label className="check small" key={p.id}>
                 <input type="checkbox" checked={chosen.has(p.id)} onChange={() => { setTouched(true); setChosen(flip(chosen, p.id)); }} />
-                {p.name}{p.contact ? ` · ${p.contact}` : ''}{p.hint ? ' · attended under this name' : ''}
+                {p.name}{[p.area ? `Area: ${p.area}` : '', p.voice ? `Voice: ${p.voice}` : '', p.contact ? `Phone: ${p.contact}` : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}{p.hint ? ' · attended under this name' : ''}
               </label>
             ))}
             {!shown.length && <span className="muted small">{people.isLoading ? 'Loading…' : 'No one found.'}</span>}

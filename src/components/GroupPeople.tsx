@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { api } from '../lib/api';
+import { api, type GroupKind } from '../lib/api';
 import { errMsg } from '../lib/format';
 import { matchesAll } from '../lib/search';
 import { useLookups } from '../lib/auth';
@@ -10,15 +10,15 @@ const NEW = '__new__';
 
 /** The people in one district or congregation, with a way to move some of them to another (or a new) one. */
 export function GroupPeople({ kind, group, groups, people, onClose, onDone }: {
-  kind: 'district' | 'congregation'; group: DistrictGroup; groups: DistrictGroup[]; people: Person[];
+  kind: GroupKind; group: DistrictGroup; groups: DistrictGroup[]; people: Person[];
   onClose: () => void; onDone: (msg: string) => void;
 }) {
   const { areas, voices, titles } = useLookups();
-  const word = kind === 'district' ? 'district' : 'congregation';
+  const word = kind;
   const aname = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
   const vname = useMemo(() => new Map(voices.map((a) => [a.id, a.name])), [voices]);
   const tname = useMemo(() => new Map(titles.map((a) => [a.id, a.name])), [titles]);
-  const inGroup = useMemo(() => people.filter((p) => !p.merged_into && (kind === 'district' ? p.district_group_id : p.congregation_group_id) === group.id), [people, group.id, kind]);
+  const inGroup = useMemo(() => people.filter((p) => !p.merged_into && (kind === 'title' ? (p.title_specify ?? '').trim().toLowerCase() === group.name.trim().toLowerCase() : (kind === 'district' ? p.district_group_id : p.congregation_group_id) === group.id)), [people, group.id, kind]);
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState('');
@@ -41,7 +41,7 @@ export function GroupPeople({ kind, group, groups, people, onClose, onDone }: {
             <label className="check small" key={p.id} style={{ alignItems: 'flex-start' }}>
               <input type="checkbox" checked={chosen.has(p.id)} onChange={() => flip(p.id)} />
               <span><b>{p.full_name}</b> {p.archived && <Badge kind="warn">archived</Badge>}
-                <span className="muted"> {[p.area_id ? aname.get(p.area_id) : '', p.voice_part_id ? vname.get(p.voice_part_id) : '', p.contact].filter(Boolean).join(' · ')}</span></span>
+                <span className="muted"> {[p.area_id ? `Area: ${aname.get(p.area_id) ?? ''}` : '', p.voice_part_id ? `Voice: ${vname.get(p.voice_part_id) ?? ''}` : '', p.contact ? `Phone: ${p.contact}` : ''].filter(Boolean).join(' · ')}</span></span>
             </label>
           ))}
           {!shown.length && <span className="muted small">No one found.</span>}

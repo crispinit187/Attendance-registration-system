@@ -34,6 +34,7 @@ import { Districts } from './pages/admin/Districts';
 import { AuditLog } from './pages/admin/AuditLog';
 import { Exports } from './pages/admin/Exports';
 import { Congregations } from './pages/admin/Congregations';
+import { Titles } from './pages/admin/Titles';
 import { Duplicates } from './pages/admin/Duplicates';
 import { TrackerEvents } from './pages/trackers/TrackerEvents';
 import { TrackerEventPage } from './pages/trackers/TrackerEventPage';
@@ -156,6 +157,7 @@ export default function App() {
           <Route path="/admin/setup" element={<Setup />} />
           <Route path="/admin/districts" element={<Districts />} />
           <Route path="/admin/congregations" element={<Congregations />} />
+          <Route path="/admin/titles" element={<Titles />} />
           <Route path="/admin/duplicates" element={<Duplicates />} />
           <Route path="/admin/exports" element={<Exports />} />
           <Route path="/admin/audit" element={<AuditLog />} />

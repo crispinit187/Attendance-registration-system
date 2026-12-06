@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, type GroupKind } from '../lib/api';
 import { ConfirmDialog, useToast } from './ui';
 
 interface MoveRow { id: string; to_name: string; people: number; moved_at: string; by: string | null; names: string[] }
 
 /** Earlier moves of people between districts or congregations, each with an Undo. */
-export function MoveHistory({ kind, onDone }: { kind: 'district' | 'congregation'; onDone: () => void }) {
+export function MoveHistory({ kind, onDone }: { kind: GroupKind; onDone: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['people-moves', kind], queryFn: () => api.peopleMoves(kind) });
@@ -30,7 +30,7 @@ export function MoveHistory({ kind, onDone }: { kind: 'district' | 'congregation
         <ConfirmDialog title="Undo this move?" confirmLabel="Undo move" onClose={() => setUndo(null)}
           body={<p>{undo.people} {undo.people === 1 ? 'person goes' : 'people go'} back to where {undo.people === 1 ? 'they were' : 'they were'} before being moved to <b>{undo.to_name}</b>.</p>}
           onConfirm={async () => {
-            const r = await api.undoPeopleMove(undo.id);
+            const r = await api.undoPeopleMove(undo.id, kind);
             toast(`Moved back ${r.people} ${r.people === 1 ? 'person' : 'people'}${r.skipped ? `. ${r.skipped} changed since, so they stayed.` : '.'}`);
             void qc.invalidateQueries({ queryKey: ['people-moves'] });
             onDone();

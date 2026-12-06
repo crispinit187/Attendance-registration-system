@@ -9,6 +9,9 @@ import { EditPersonDialog } from './EditPersonDialog';
 import { useLookups } from '../../lib/auth';
 import { EntryFilterBar } from '../../components/EntryFilterBar';
 import { emptyFilt, entryOptions, entryPasses, type Filt } from '../../lib/entryFilter';
+import { DayChips } from '../../components/DayChips';
+import { AreaChips } from '../../components/AreaChips';
+import { areaIds, areaPass } from '../../lib/areaFilter';
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -25,6 +28,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   const toast = useToast();
   const q = useSignupGrid(list.id);
   const [f, setF] = useState<Filt>(emptyFilt);
+  const [glance, setGlance] = useState<string[]>([]);
   const { titles } = useLookups();
   const tnames = useMemo(() => new Map(titles.map((t) => [t.id, t.name])), [titles]);
   const [showWaiting, setShowWaiting] = useState(true);
@@ -42,18 +46,24 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
 
   const confirmed = useMemo(() => (g ? confirmedRows(g) : []), [g]);
   const opts = useMemo(() => entryOptions(g?.rows ?? [], tnames), [g, tnames]);
+  const sel = useMemo(() => (g ? (glance.length ? g.days.filter((d) => glance.includes(d.id)) : g.days) : []), [g, glance]);
   const stats = useMemo(() => {
     if (!g) return null;
-    const days = g.days.length;
-    const total = g.days.reduce((n, d) => n + d.present, 0);
-    const every = days > 0 ? confirmed.filter((r) => g.days.every((d) => r.marks[d.id])).length : 0;
-    return { people: confirmed.length, days, avg: days ? Math.round((total / days) * 10) / 10 : 0, every, waiting: g.rows.length - confirmed.length };
-  }, [g, confirmed]);
+    const subset = glance.length > 0;
+    const days = sel.length;
+    const here = (r: SignupGridRow) => sel.some((d) => r.marks[d.id]);
+    const total = sel.reduce((n, d) => n + d.present, 0);
+    const every = days > 0 ? confirmed.filter((r) => sel.every((d) => r.marks[d.id])).length : 0;
+    return {
+      people: subset ? confirmed.filter(here).length : confirmed.length, days, avg: days ? Math.round((total / days) * 10) / 10 : 0, every,
+      waiting: subset ? g.rows.filter((r) => r.status === 'pending' && here(r)).length : g.rows.length - confirmed.length,
+    };
+  }, [g, confirmed, sel, glance]);
 
   if (q.isLoading) return <Loading />;
   if (q.error || !g || !stats) return <Alert>{errMsg(q.error ?? 'Could not load the days.')}</Alert>;
   const shown = g.rows.filter((r) => (showWaiting || r.status !== 'pending') && entryPasses(r, f, tnames, canManage));
-  const peak = Math.max(1, ...g.days.map((d) => d.present));
+  const peak = Math.max(1, ...sel.map((d) => d.present));
   const dayLocked = (d: SignupDay) => !canManage && !d.is_open;
 
   return (
@@ -98,14 +108,15 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
       {g.days.length > 0 && (
         <div className="card stack" style={{ gap: 12 }}>
           <h3 style={{ margin: 0 }}>At a glance</h3>
+          {g.days.length > 1 && <DayChips days={g.days} value={glance} onChange={setGlance} label="Show figures for" />}
           <div className="statrow">
             <div className="stat"><b>{stats.people}</b><span>people</span></div>
             <div className="stat"><b>{stats.avg}</b><span>average per day</span></div>
-            <div className="stat"><b>{stats.every}</b><span>came every day</span></div>
+            <div className="stat"><b>{stats.every}</b><span>{glance.length ? 'came on every chosen day' : 'came every day'}</span></div>
             <div className="stat"><b>{stats.waiting}</b><span>waiting for review</span></div>
           </div>
           <div className="mdbars">
-            {g.days.map((d) => (
+            {sel.map((d) => (
               <div className="mdbar" key={d.id}>
                 <span>{fmtDay(d.day)}</span>
                 <div className="track"><div className="fill" style={{ width: `${(d.present / peak) * 100}%` }} /></div>
@@ -184,13 +195,15 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   );
 }
 
-function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }) {
+export function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }) {
   const [contact, setContact] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [absent, setAbsent] = useState(false);
   const [withStats, setWithStats] = useState(true);
   const [mode, setMode] = useState<'all' | 'pick'>('all');
   const [picked, setPicked] = useState<string[]>([]);
+  const [areas, setAreas] = useState<string[]>([]);
+  const { areas: lookupAreas } = useLookups();
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const days = mode === 'all' ? grid.days : grid.days.filter((d) => picked.includes(d.id));
@@ -200,16 +213,18 @@ function GridExport({ list, grid }: { list: SignupDetailInfo; grid: SignupGrid }
     setErr(''); setBusy(format);
     try {
       const { exportSignupGrid } = await import('../../lib/export');
-      const rows = waiting ? grid.rows : confirmedRows(grid);
-      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: days.length, all_days: mode === 'all', analytics: withStats });
-      const stats = withStats ? await api.signupAnalytics(list.id, single ? days[0]!.id : null) : undefined;
-      await exportSignupGrid({ title: list.title }, days, rows, { includeContact: contact, includeWaiting: waiting, includeAbsent: absent, allDays: mode === 'all' }, format, stats);
+      const rows = (waiting ? grid.rows : confirmedRows(grid)).filter((r) => areaPass(r.area, areas));
+      const aid = areaIds(areas, lookupAreas);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, days: days.length, all_days: mode === 'all', analytics: withStats, areas: areas.length ? areas : 'all' });
+      const stats = withStats ? await api.signupAnalytics(list.id, mode === 'pick' ? days.map((d) => d.id) : null, aid.ids, aid.unset) : undefined;
+      await exportSignupGrid({ title: list.title }, days, rows, { includeContact: contact, includeWaiting: waiting, includeAbsent: absent, allDays: mode === 'all', areas }, format, stats);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   return (
     <div className="card flat stack">
       <h3 style={{ margin: 0 }}>Export</h3>
       <p className="muted small" style={{ margin: 0 }}>One row per person and one column per day, with the time they were marked. Each export is recorded in the audit log.</p>
+      <AreaChips value={areas} onChange={setAreas} only={list.allowed_area_ids} />
       <div className="stack" style={{ gap: 8 }}>
         <b className="small">Days</b>
         <div className="row" style={{ gap: 8 }}>

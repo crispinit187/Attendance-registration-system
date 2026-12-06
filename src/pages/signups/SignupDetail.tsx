@@ -16,6 +16,8 @@ import { AnalyticsTab } from './AnalyticsTab';
 import { EditPersonDialog } from './EditPersonDialog';
 import { MultiDayTab, ReviewTab, useSignupGrid } from './MultiDayTab';
 import { useLookups } from '../../lib/auth';
+import { AreaChips } from '../../components/AreaChips';
+import { areaIds, areaPass } from '../../lib/areaFilter';
 import { EntryFilterBar } from '../../components/EntryFilterBar';
 import { emptyFilt, entryOptions, entryPasses, filtActive, type Filt } from '../../lib/entryFilter';
 
@@ -293,25 +295,30 @@ function InviteMember({ entry, personId, onClose }: { entry: SignupEntry; person
   );
 }
 
-function SignupExport({ list, rows, filtered }: { list: SignupDetailInfo; rows: SignupEntry[]; filtered: boolean }) {
+export function SignupExport({ list, rows: allRows, filtered }: { list: SignupDetailInfo; rows: SignupEntry[]; filtered: boolean }) {
   const [contact, setContact] = useState(false);
   const [source, setSource] = useState(false);
   const [withStats, setWithStats] = useState(true);
+  const [areas, setAreas] = useState<string[]>([]);
+  const { areas: lookupAreas } = useLookups();
+  const rows = useMemo(() => allRows.filter((r) => areaPass(r.area, areas)), [allRows, areas]);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const run = async (format: 'xlsx' | 'pdf') => {
     setErr(''); setBusy(format);
     try {
+      const aid = areaIds(areas, lookupAreas);
       const { exportSignups } = await import('../../lib/export');
-      await api.logExport('signup', list.id, format, { rows: rows.length, contact, filtered, analytics: withStats });
-      const stats = withStats ? await api.signupAnalytics(list.id, null) : undefined;
-      await exportSignups({ title: list.title }, rows, { includeContact: contact, includeSource: source }, format, stats);
+      await api.logExport('signup', list.id, format, { rows: rows.length, contact, filtered, analytics: withStats, areas: areas.length ? areas : 'all' });
+      const stats = withStats ? await api.signupAnalytics(list.id, null, aid.ids, aid.unset) : undefined;
+      await exportSignups({ title: list.title }, rows, { includeContact: contact, includeSource: source, areas }, format, stats);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   return (
     <div className="card flat stack">
       <h3 style={{ margin: 0 }}>Export</h3>
       <p className="muted small" style={{ margin: 0 }}>{filtered ? 'Exports only the people currently shown by the filters.' : 'Exports everyone on this list.'} Each export is recorded in the audit log.</p>
+      <AreaChips value={areas} onChange={setAreas} only={list.allowed_area_ids} />
       <label className="check"><input type="checkbox" checked={withStats} onChange={(e) => setWithStats(e.target.checked)} />Include analytics (figures, charts and tables) in the same file</label>
       <label className="check"><input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} />Include contact numbers</label>
       <label className="check"><input type="checkbox" checked={source} onChange={(e) => setSource(e.target.checked)} />Include how each person signed up</label>

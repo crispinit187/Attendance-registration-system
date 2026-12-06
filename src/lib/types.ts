@@ -57,7 +57,7 @@ export interface AuditRow {
   id: number; at: string; actor_id: string | null; actor_name: string | null; action: string;
   target_type: string | null; target_id: string | null; details: Record<string, unknown>;
 }
-export interface DistrictGroup { id: string; name: string; people: number; variants: string[] }
+export interface DistrictGroup { id: string; name: string; people: number; variants: string[]; entries?: number }
 export interface HistoryRow { id: string; list_id: string; list_title: string; event_name: string; marked_at: string }
 export interface ProfileInput {
   title_id: string | null; title_specify: string; full_name: string; area_id: string | null;
@@ -251,4 +251,4 @@ export interface GroupMerge {
   id: string; from_name: string; to_name: string; merged_at: string; by: string | null;
   people: number; entries: number; variants: string[]; target_exists: boolean; name_free: boolean;
 }
-export interface SplitPerson { id: string; name: string; contact: string | null; hint: boolean }
+export interface SplitPerson { id: string; name: string; contact: string | null; hint: boolean; area?: string | null; voice?: string | null }
