@@ -226,3 +226,7 @@ The sign-up Entries tab and the multi-day Days grid search every field (name, ti
 - **Exports:** every export (attendance list, whole event, sign-up entries, multi-day grid, analytics and People) has an Area picker, and the file says which areas it covers. The Exports page has three sections: Attendance, Sign-up lists and People (admins). People exports are recorded in the audit log.
 - **Written titles** (admin menu): titles people type themselves (for titles that ask for details) are grouped like districts. Similar spellings join one group, a group can be renamed or merged, people can be moved to another title from the number on each row, and every merge or move can be undone. The written title is always saved as the group's name. SQL 36 groups the titles already in People and sign-ups when it runs; it is safe to run again. A group that joined two different titles is fixed by moving the wrongly joined people to a new title.
 - **Group and split dialogs** now label each detail: Area, Voice and Phone.
+
+## Removing someone from a multi-day sign-up list (no SQL to run)
+
+On the Days grid, admins and event managers get a **Remove** button on each row. It asks for a reason, which is saved in the audit log. Removed people stop counting for every day and appear under "Removed from this list", where **Restore** brings them back with the days they were marked.

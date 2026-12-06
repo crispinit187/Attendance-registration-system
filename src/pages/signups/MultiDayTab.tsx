@@ -6,6 +6,7 @@ import type { PickKey, ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDeta
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { formatContactInput, contactOk } from '../../lib/format';
 import { EditPersonDialog } from './EditPersonDialog';
+import { useCanEdit } from './common';
 import { useLookups } from '../../lib/auth';
 import { EntryFilterBar } from '../../components/EntryFilterBar';
 import { emptyFilt, entryOptions, entryPasses, type Filt } from '../../lib/entryFilter';
@@ -36,9 +37,13 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   const [unmark, setUnmark] = useState<{ row: SignupGridRow; day: SignupDay } | null>(null);
   const [removing, setRemoving] = useState<SignupDay | null>(null);
   const [editing, setEditing] = useState<SignupGridRow | null>(null);
+  const [dropping, setDropping] = useState<SignupGridRow | null>(null);
+  const canRemove = useCanEdit();   // admins and event managers
+  const removedQ = useQuery({ queryKey: ['signup-entries', list.id, true], queryFn: () => api.signupEntries(list.id, true), enabled: canRemove });
+  const removedRows = (removedQ.data ?? []).filter((r) => r.removed);
   const [busy, setBusy] = useState('');
   const g = q.data;
-  const reload = () => { void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-review'] }); };
+  const reload = () => { void qc.invalidateQueries({ queryKey: ['signup-entries'] }); void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-review'] }); };
   const run = async (key: string, f: () => Promise<unknown>, ok?: string) => {
     setBusy(key);
     try { await f(); if (ok) toast(ok); reload(); } catch (e) { toast(errMsg(e)); } finally { setBusy(''); }
@@ -165,7 +170,10 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
                         );
                       })}
                       <td className="daycol"><b>{wait ? '–' : Object.keys(r.marks).length}</b></td>
-                      {canFix && <td><button className="btn small" onClick={() => setEditing(r)}>Edit</button></td>}
+                      {canFix && <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
+                        <button className="btn small" onClick={() => setEditing(r)}>Edit</button>
+                        {canRemove && <button className="btn small danger" onClick={() => setDropping(r)}>Remove</button>}
+                      </div></td>}
                     </tr>
                   );
                 })}
@@ -176,9 +184,31 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
         <p className="muted small" style={{ margin: '10px 0 0' }}>Tap an empty box to mark someone present. Waiting-for-review sign-ups do not count until a manager confirms them in Review.</p>
       </div>
 
+      {canRemove && removedRows.length > 0 && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <h3 style={{ margin: 0 }}>Removed from this list ({removedRows.length})</h3>
+          <p className="muted small" style={{ margin: 0 }}>They do not count anywhere. Restore brings someone back with the days they were marked.</p>
+          {removedRows.map((r) => (
+            <div className="item" key={r.id}>
+              <div className="grow">
+                <b>{r.display_name}</b>
+                <div className="muted small">{r.removed_reason ? `Removed: ${r.removed_reason}` : 'Removed'}</div>
+              </div>
+              <button className="btn small" onClick={() => void run(`restore${r.id}`, () => api.signupRestore(r.id), 'Restored.')} disabled={busy === `restore${r.id}`}>Restore</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {canManage && <GridExport list={list} grid={g} />}
 
       {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
+      {dropping && (
+        <ConfirmDialog title={`Remove ${dropping.display_name}?`} danger askReason confirmLabel="Remove"
+          body={<p>They stop counting on this list for every day. The removal and your reason are saved in the audit log, and you can restore them later from “Removed from this list”.</p>}
+          onClose={() => setDropping(null)}
+          onConfirm={async (reason) => { await api.signupRemove(dropping.id, reason); toast('Removed.'); reload(); }} />
+      )}
       {unmark && (
         <ConfirmDialog title={`Take away ${unmark.row.display_name}'s mark?`} danger confirmLabel="Take away"
           body={<p>They will no longer show as present on {fmtDay(unmark.day.day, true)}. This is saved in the audit log.</p>}
