@@ -208,3 +208,9 @@ Late marks stay admin-only, so they appear only on the admin dashboard.
 - Every district and congregation merge is now remembered, with no time limit. The Districts and Congregations pages list earlier merges, each with an Undo that brings the group back with the people, sign-ups and spellings that were moved. Anyone edited or moved again since stays where they are. Merges done before this update cannot be undone, because nothing was recorded.
 - Districts has a Split button for a district that wrongly joined two places: name the new district, tick the spellings that belong to it, and choose the people. People who attended while it still had that name are ticked for you.
 - The automatic spelling match no longer joins names that differ by a whole extra word, so "Lusaka Middle West" is no longer treated as "Lusaka West". Typing slips and the same words in another order still match. Congregations follow the same rule.
+
+## Search everywhere, and moving people between districts or congregations (run `34_move_people_between_groups.sql` after 33)
+- The People search looks in every column: name, title, area, district, congregation, voice part, phone, account status, "archived" and "from sign-up". Every word typed must be found somewhere, in any order, and phone numbers match however they are written ("0977 111" finds "+260 977 111 222").
+- Districts and Congregations have a search box too. It searches the group name, its spellings and the names and phone numbers of the people in it.
+- The number of people in a district or congregation is a button. It opens the list of those people (searchable, with "select all shown") and moves the chosen ones to another group or to a new one typed by hand. A typed name is used exactly as written. For districts the people's sign-ups move with them.
+- Each move is remembered and listed under "Earlier moves of people", with an Undo. People who were changed again since stay where they are.

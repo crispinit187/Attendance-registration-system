@@ -161,6 +161,10 @@ export const api = {
   districts: () => rpc<DistrictGroup[]>('district_overview'),
   renameDistrict: (id: string, name: string) => rpc('rename_district', { p_id: id, p_name: name }),
   mergeDistricts: (from: string, to: string) => rpc('merge_districts', { p_from: from, p_to: to }),
+  movePeopleGroup: (kind: 'district' | 'congregation', people: string[], to: string | null, newName: string | null) =>
+    rpc<{ moved: number; to_id: string; to_name: string; created: boolean }>('move_people_group', { p_kind: kind, p_people: people, p_to: to, p_new_name: newName }),
+  peopleMoves: (kind: 'district' | 'congregation') => rpc<unknown[]>('people_moves_list', { p_kind: kind }),
+  undoPeopleMove: (id: string) => rpc<{ people: number; skipped: number }>('undo_people_move', { p_id: id }),
   groupMerges: (kind: 'district' | 'congregation') => rpc<GroupMerge[]>('group_merges_list', { p_kind: kind }),
   undoGroupMerge: (id: string) => rpc<{ people: number; entries: number }>('undo_group_merge', { p_id: id }),
   districtSplitPeople: (group: string, name: string) => rpc<SplitPerson[]>('district_split_people', { p_group: group, p_name: name }),

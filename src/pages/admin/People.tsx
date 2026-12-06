@@ -9,6 +9,7 @@ import { Alert, Badge, ConfirmDialog, Field, Icon, Loading, Modal, useToast } fr
 import { PersonForm, profileFromPerson } from '../../components/PersonForm';
 import { useLookups } from '../../lib/auth';
 import { PersonHistoryDialog } from '../../components/PersonHistory';
+import { matchesAll } from '../../lib/search';
 
 export function People() {
   const qc = useQueryClient();
@@ -40,7 +41,12 @@ export function People() {
     return new Map((accounts.data ?? []).filter((a) => a.person_id).map((a) => [a.person_id as string, a.disabled ? 'disabled' : st.has(a.id) && !st.get(a.id)!.verified_at ? 'pending' : 'active']));
   }, [accounts.data, statuses.data]);
   const hasAcc = useMemo(() => new Set((accounts.data ?? []).map((a) => a.person_id).filter(Boolean)), [accounts.data]);
-  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!onlySignup || p.from_signup) && (!q || p.full_name.toLowerCase().includes(q.toLowerCase())));
+  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!onlySignup || p.from_signup) && matchesAll(q, [
+    p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name, p.area_id ? aname.get(p.area_id) : '',
+    p.district_group_id ? gname.get(p.district_group_id) : '', p.congregation_group_id ? cname.get(p.congregation_group_id) : '',
+    p.voice_part_id ? vname.get(p.voice_part_id) : '', p.contact,
+    hasAcc.has(p.id) ? `account ${accState.get(p.id) === 'pending' ? 'pending' : accState.get(p.id) === 'disabled' ? 'disabled' : 'yes active'}` : 'no account none',
+    p.archived && 'archived', p.from_signup && 'from sign-up']));
   const reload = () => { void qc.invalidateQueries({ queryKey: ['people'] }); void qc.invalidateQueries({ queryKey: ['district-groups'] }); void qc.invalidateQueries({ queryKey: ['congregation-groups'] }); };
 
   if (people.isLoading) return <div className="page wide"><Loading /></div>;
@@ -55,7 +61,7 @@ export function People() {
       </div>
       {people.error && <Alert>{errMsg(people.error)}</Alert>}
       <div className="row">
-        <input className="input grow" placeholder="Search by name…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input grow" placeholder="Search name, area, district, congregation, voice, phone, account…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
         <label className="check small"><input type="checkbox" checked={onlySignup} onChange={(e) => setOnlySignup(e.target.checked)} />Only from sign-ups</label>
       </div>
