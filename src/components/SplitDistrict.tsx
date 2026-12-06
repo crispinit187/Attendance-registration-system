@@ -13,6 +13,7 @@ export function SplitDistrict({ group, onClose, onDone }: { group: DistrictGroup
   const [spell, setSpell] = useState<Set<string>>(new Set());
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [touched, setTouched] = useState(false);
+  const [spellTouched, setSpellTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { const t = setTimeout(() => setDq(name.trim()), 400); return () => clearTimeout(t); }, [name]);
@@ -20,6 +21,12 @@ export function SplitDistrict({ group, onClose, onDone }: { group: DistrictGroup
   const list = people.data ?? [];
   // People who attended while the district still had the new name are ticked for you, until you tick or untick someone yourself.
   useEffect(() => { if (!touched) setChosen(new Set(list.filter((p) => p.hint).map((p) => p.id))); }, [list, touched]);
+  // The spelling that matches the name you typed is ticked for you, until you tick or untick one yourself.
+  useEffect(() => {
+    if (spellTouched) return;
+    const k = dq.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    setSpell(new Set(k ? group.variants.filter((v) => v === k) : []));
+  }, [dq, group.variants, spellTouched]);
   const shown = useMemo(() => list.filter((p) => !filter || p.name.toLowerCase().includes(filter.toLowerCase())), [list, filter]);
   const flip = (s: Set<string>, v: string) => { const n = new Set(s); if (n.has(v)) n.delete(v); else n.add(v); return n; };
   const ok = name.trim().length >= 2 && (chosen.size > 0 || spell.size > 0);
@@ -31,7 +38,7 @@ export function SplitDistrict({ group, onClose, onDone }: { group: DistrictGroup
         <Field label="Name of the new district"><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus placeholder="For example Lusaka Middle West" /></Field>
         <Field label="Spellings that belong to the new district">
           <div className="stack" style={{ gap: 4 }}>
-            {group.variants.map((v) => <label className="check small" key={v}><input type="checkbox" checked={spell.has(v)} onChange={() => setSpell(flip(spell, v))} />{v}</label>)}
+            {group.variants.map((v) => <label className="check small" key={v}><input type="checkbox" checked={spell.has(v)} onChange={() => { setSpellTouched(true); setSpell(flip(spell, v)); }} />{v}</label>)}
             {!group.variants.length && <span className="muted small">No spellings recorded.</span>}
           </div>
         </Field>
@@ -48,6 +55,7 @@ export function SplitDistrict({ group, onClose, onDone }: { group: DistrictGroup
           </div>
         </Field>
         {err && <Alert>{err}</Alert>}
+        {!ok && <p className="hint" style={{ margin: 0 }}>{name.trim().length < 2 ? 'Type the name of the new district.' : 'Tick at least one spelling or one person to move.'}</p>}
         <button className="btn primary block" disabled={!ok || busy} onClick={async () => {
           setBusy(true); setErr('');
           try {
