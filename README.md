@@ -230,3 +230,7 @@ The sign-up Entries tab and the multi-day Days grid search every field (name, ti
 ## Removing someone from a multi-day sign-up list (no SQL to run)
 
 On the Days grid, admins and event managers get a **Remove** button on each row. It asks for a reason, which is saved in the audit log. Removed people stop counting for every day and appear under "Removed from this list", where **Restore** brings them back with the days they were marked.
+
+## Missing fields on the sign-up and person forms (no SQL to run)
+
+When someone taps the button with something missing or wrong, the page scrolls to the first such field, marks every one of them in red with a short message, and keeps a summary banner at the bottom. Each red mark fades away as soon as that field is fixed. The fields marked follow the form: Title is required on the public sign-up form and on member profiles, but optional when staff add someone; staff editing a sign-up only need a name. This covers the public sign-up page, the member details and profile forms, and the staff add-person and edit forms.

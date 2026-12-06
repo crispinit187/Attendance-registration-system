@@ -74,12 +74,20 @@ export function Alert({ kind = 'error', children }: { kind?: 'error' | 'ok' | 'w
 }
 export const Badge = ({ kind = '', children }: { kind?: string; children: ReactNode }) => <span className={`badge ${kind}`}>{children}</span>;
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** A short red message under a field. It fades in when the field is wrong and fades out when it is fixed. */
+export function FieldError({ message }: { message?: string }) {
+  const [last, setLast] = useState(message ?? '');
+  useEffect(() => { if (message) setLast(message); }, [message]);
+  return <span className={`field-err ${message ? 'on' : ''}`} role={message ? 'alert' : undefined} aria-hidden={message ? undefined : true}>{message || last}</span>;
+}
+
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
-    <label className="field">
+    <label className={`field ${error ? 'has-error' : ''}`} data-invalid={error ? 'true' : undefined}>
       <span>{label}</span>
       {children}
       {hint && <span className="hint">{hint}</span>}
+      <FieldError message={error} />
     </label>
   );
 }

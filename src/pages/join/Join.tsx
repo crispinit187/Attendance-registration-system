@@ -4,11 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { joinApi, type JoinForm, type Position } from '../../lib/join';
 import { contactOk, errMsg, fmtDay, formatContactInput } from '../../lib/format';
 import type { JoinInfo } from '../../lib/types';
-import { Alert, BrandLabel, Icon, Loading } from '../../components/ui';
+import { Alert, BrandLabel, FieldError, Icon, Loading } from '../../components/ui';
+import { scrollToFirstError, without, type FieldErrors } from '../../lib/formErrors';
 import { Turnstile, turnstileEnabled } from '../../components/Turnstile';
 import { Combo, SuggestInput } from '../../components/Combobox';
 
 const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '' };
+
+const LABEL: Record<string, string> = { title: 'Title', specify: 'Title details', name: 'Full name', area: 'Area', voice: 'Voice part', district: 'District', contact: 'Contact' };
 
 type Outcome = { kind: 'created' | 'already' | 'pending'; name: string; day?: string } | { kind: 'similar'; match: string } | null;
 
@@ -44,19 +47,30 @@ export function Join() {
   const [hasSession, setHasSession] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [errs, setErrs] = useState<FieldErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
   const [out, setOut] = useState<Outcome>(null);
-  const set = <K extends keyof JoinForm>(k: K, v: JoinForm[K]) => setF((p) => ({ ...p, [k]: v }));
+  // the red mark of a field fades as soon as it is fixed
+  const KEY: Partial<Record<keyof JoinForm, string>> = { title_id: 'title', title_specify: 'specify', full_name: 'name', area_id: 'area', voice_part_id: 'voice', district: 'district', contact: 'contact' };
+  const set = <K extends keyof JoinForm>(k: K, v: JoinForm[K]) => {
+    setF((p) => ({ ...p, [k]: v }));
+    const key = KEY[k];
+    if (key) setErrs((e) => without(e, key));
+  };
 
   const send = async (d: JoinInfo, force: boolean) => {
     setErr('');
     const title = d.titles.find((t) => t.id === f.title_id);
-    if (!f.title_id) return setErr('Please choose your title.');
-    if (title?.needs_specify && !f.title_specify.trim()) return setErr(`Please say which ${title.name} you are (for example Evangelist).`);
-    if (f.full_name.trim().length < 2) return setErr('Please enter your full name.');
-    if (!f.area_id) return setErr('Please choose your area.');
-    if (f.district.trim().length < 2) return setErr('Please enter your district.');
-    if (!f.voice_part_id) return setErr('Please choose your voice part.');
-    if (!contactOk(f.contact)) return setErr('Contact must look like +260 977 123 456, or be left empty.');
+    const bad: FieldErrors = {};
+    if (!f.title_id) bad.title = 'Choose your title';
+    if (title?.needs_specify && !f.title_specify.trim()) bad.specify = `Say which ${title.name.toLowerCase()} you are (for example Evangelist)`;
+    if (f.full_name.trim().length < 2) bad.name = 'Enter your full name';
+    if (!f.area_id) bad.area = 'Choose your area';
+    if (f.district.trim().length < 2) bad.district = 'Enter your district';
+    if (!f.voice_part_id) bad.voice = 'Choose your voice part';
+    if (!contactOk(f.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
+    setErrs(bad);
+    if (Object.keys(bad).length) { scrollToFirstError(formRef.current); return; }
     if (turnstileEnabled && !hasSession && !token) return setErr('Please wait for the human check to finish, then try again.');
     setBusy(true);
     try {
@@ -72,7 +86,7 @@ export function Join() {
     } finally { setBusy(false); }
   };
 
-  const again = () => { setF(empty); setOut(null); setErr(''); };
+  const again = () => { setF(empty); setOut(null); setErr(''); setErrs({}); };
   const d = info.data;
 
   return (
@@ -118,10 +132,10 @@ export function Join() {
                 <button className="btn block" onClick={again}>Sign up someone else</button>
               </div>
             ) : (
-              <form className="stack" style={{ gap: 14 }} noValidate onSubmit={(e) => { e.preventDefault(); void send(d, false); }}>
+              <form ref={formRef} className="stack" style={{ gap: 14 }} noValidate onSubmit={(e) => { e.preventDefault(); void send(d, false); }}>
                 {d.location_check && <Alert kind="info">This sign-up checks that you are near the venue, so your phone will ask to share its location.</Alert>}
 
-                <div className="field">
+                <div className={`field ${errs.title ? 'has-error' : ''}`} data-invalid={errs.title ? 'true' : undefined}>
                   <span>Title</span>
                   <div className="choices">
                     {d.titles.map((t) => (
@@ -129,29 +143,34 @@ export function Join() {
                         onClick={() => set('title_id', t.id)}>{t.name}</button>
                     ))}
                   </div>
+                  <FieldError message={errs.title} />
                 </div>
                 {d.titles.find((t) => t.id === f.title_id)?.needs_specify && (
-                  <label className="field"><span>Which {d.titles.find((t) => t.id === f.title_id)!.name.toLowerCase()}?</span>
+                  <label className={`field ${errs.specify ? 'has-error' : ''}`} data-invalid={errs.specify ? 'true' : undefined}><span>Which {d.titles.find((t) => t.id === f.title_id)!.name.toLowerCase()}?</span>
                     <input className="input" placeholder="For example Evangelist" maxLength={60} value={f.title_specify} onChange={(e) => set('title_specify', e.target.value)} />
+                    <FieldError message={errs.specify} />
                   </label>
                 )}
 
-                <label className="field"><span>Full name</span>
+                <label className={`field ${errs.name ? 'has-error' : ''}`} data-invalid={errs.name ? 'true' : undefined}><span>Full name</span>
                   <input className="input" placeholder="First and last name" maxLength={80} autoComplete="name" value={f.full_name} onChange={(e) => set('full_name', e.target.value)} />
+                  <FieldError message={errs.name} />
                 </label>
 
                 <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-                  <label className="field grow"><span>Area</span>
+                  <label className={`field grow ${errs.area ? 'has-error' : ''}`} data-invalid={errs.area ? 'true' : undefined}><span>Area</span>
                     <Combo ariaLabel="Area" placeholder="Type or choose" value={f.area_id} onChange={(id) => set('area_id', id)}
                       options={d.areas.map((a) => ({ id: a.id, label: a.name }))} />
+                    <FieldError message={errs.area} />
                   </label>
-                  <label className="field grow"><span>District</span>
+                  <label className={`field grow ${errs.district ? 'has-error' : ''}`} data-invalid={errs.district ? 'true' : undefined}><span>District</span>
                     <SuggestInput kind="district" value={f.district} onChange={(v) => set('district', v)} placeholder="Type your district"
                       fetcher={(q) => joinApi.suggestDistricts(ticket.current ?? code, q)} />
+                    <FieldError message={errs.district} />
                   </label>
                 </div>
 
-                <div className="field">
+                <div className={`field ${errs.voice ? 'has-error' : ''}`} data-invalid={errs.voice ? 'true' : undefined}>
                   <span>Voice part</span>
                   <div className="choices two">
                     {d.voices.map((v) => (
@@ -159,11 +178,13 @@ export function Join() {
                         onClick={() => set('voice_part_id', v.id)}>{v.name}</button>
                     ))}
                   </div>
+                  <FieldError message={errs.voice} />
                 </div>
 
-                <label className="field"><span>Contact (optional)</span>
+                <label className={`field ${errs.contact ? 'has-error' : ''}`} data-invalid={errs.contact ? 'true' : undefined}><span>Contact (optional)</span>
                   <input className="input" inputMode="tel" placeholder="+260 9XX XXX XXX" autoComplete="tel" value={f.contact}
                     onChange={(e) => set('contact', formatContactInput(e.target.value))} />
+                  <FieldError message={errs.contact} />
                 </label>
 
                 {out?.kind === 'similar' && (
@@ -178,6 +199,7 @@ export function Join() {
                 )}
 
                 {!hasSession && <Turnstile onToken={setToken} resetKey={reset} />}
+                {Object.keys(errs).length > 0 && <Alert>Please fix the highlighted {Object.keys(errs).length === 1 ? 'field' : 'fields'}: {Object.keys(errs).map((k) => LABEL[k]).join(', ')}.</Alert>}
                 {err && <Alert>{err}</Alert>}
                 <button className="btn primary cta block" disabled={busy}>{busy ? 'Signing you up…' : 'Sign up'}</button>
                 <p className="muted center" style={{ fontSize: 12, margin: 0, lineHeight: 1.5 }}>Names are checked automatically so nobody is counted twice.</p>

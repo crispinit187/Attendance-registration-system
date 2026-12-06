@@ -1,14 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useLookups } from '../lib/auth';
 import { contactOk, errMsg, formatContactInput } from '../lib/format';
 import type { ProfileInput } from '../lib/types';
 import { Alert, Field, Loading } from './ui';
 import { DistrictInput } from './DistrictInput';
 import { Combo } from './Combobox';
+import { scrollToFirstError, without, type FieldErrors } from '../lib/formErrors';
 
 export const emptyProfile: ProfileInput = {
   title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '', congregation: '',
 };
+
+const LABEL: Record<string, string> = { title: 'Title', specify: 'Title details', name: 'Full name', area: 'Area', voice: 'Voice part', district: 'District', contact: 'Contact' };
 
 export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extra, nameOnly, compact, relaxed, voiceIds, areaIds, staff }: {
   initial?: ProfileInput; submitLabel: string; nameOnly?: boolean; compact?: boolean;
@@ -22,23 +25,34 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
   const [v, setV] = useState<ProfileInput>(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [errs, setErrs] = useState<FieldErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
   if (!ready) return <Loading />;
-  const set = <K extends keyof ProfileInput>(k: K, val: ProfileInput[K]) => setV((p) => ({ ...p, [k]: val }));
+  // the red mark of a field fades as soon as it is fixed
+  const KEY: Partial<Record<keyof ProfileInput, string>> = { title_id: 'title', title_specify: 'specify', full_name: 'name', area_id: 'area', voice_part_id: 'voice', district: 'district', contact: 'contact' };
+  const set = <K extends keyof ProfileInput>(k: K, val: ProfileInput[K]) => {
+    setV((p) => ({ ...p, [k]: val }));
+    const key = KEY[k];
+    if (key) setErrs((e) => without(e, key));
+  };
   const title = titles.find((t) => t.id === v.title_id);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
-    if (v.full_name.trim().length < 2) return setErr('Please enter the full name.');
-    if (relaxed && !contactOk(v.contact)) return setErr('Contact must look like +260 977 123 456, or be left empty.');
+    const bad: FieldErrors = {};
+    if (v.full_name.trim().length < 2) bad.name = 'Enter the full name';
+    if (relaxed && !contactOk(v.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
     if (!nameOnly && !relaxed) {
-      if (!staff && !v.title_id) return setErr('Please choose a title.');
-      if (title?.needs_specify && !v.title_specify.trim()) return setErr(`Please say which ${title.name} (for example the office or role).`);
-      if (!v.area_id) return setErr('Please choose an area.');
-      if (!v.voice_part_id) return setErr('Please choose a voice part.');
-      if (v.district.trim().length < 2) return setErr('Please enter the district.');
-      if (!contactOk(v.contact)) return setErr('Contact must look like +260 977 123 456, or be left empty.');
+      if (!staff && !v.title_id) bad.title = 'Choose a title';
+      if (title?.needs_specify && !v.title_specify.trim()) bad.specify = `Say which ${title.name.toLowerCase()} (for example the office or role)`;
+      if (!v.area_id) bad.area = 'Choose an area';
+      if (!v.voice_part_id) bad.voice = 'Choose a voice part';
+      if (v.district.trim().length < 2) bad.district = 'Enter the district';
+      if (!contactOk(v.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
     }
+    setErrs(bad);
+    if (Object.keys(bad).length) { scrollToFirstError(formRef.current); return; }
     setBusy(true);
     try { await onSubmit({ ...v, full_name: v.full_name.trim() }); }
     catch (e2) { setErr(errMsg(e2)); }
@@ -46,34 +60,34 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
   };
 
   return (
-    <form className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
+    <form ref={formRef} className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
       {!nameOnly && (
-        <Field label={staff ? 'Title (optional)' : 'Title'}>
+        <Field label={staff ? 'Title (optional)' : 'Title'} error={errs.title}>
           <Combo ariaLabel="Title" placeholder="Type or choose a title" value={v.title_id} onChange={(id) => set('title_id', id)}
             options={titles.filter((t) => t.active || t.id === v.title_id).map((t) => ({ id: t.id, label: t.name }))} />
         </Field>
       )}
       {title?.needs_specify && (
-        <Field label={`Specify ${title.name.toLowerCase()}`}>
+        <Field label={`Specify ${title.name.toLowerCase()}`} error={errs.specify}>
           <input className="input" placeholder="For example Evangelist" value={v.title_specify} maxLength={60} onChange={(e) => set('title_specify', e.target.value)} />
         </Field>
       )}
-      <Field label="Full name">
+      <Field label="Full name" error={errs.name}>
         <input className="input" placeholder="First and last name" value={v.full_name} maxLength={80} autoComplete="name" onChange={(e) => set('full_name', e.target.value)} />
       </Field>
       {!nameOnly && (
         <>
           <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-            <div className="grow"><Field label="Area">
+            <div className="grow"><Field label="Area" error={errs.area}>
               <Combo ariaLabel="Area" placeholder="Type or choose an area" value={v.area_id} onChange={(id) => set('area_id', id)}
                 options={areas.filter((a) => (a.active && (!areaIds?.length || areaIds.includes(a.id))) || a.id === v.area_id).map((a) => ({ id: a.id, label: a.name }))} />
             </Field></div>
-            <div className="grow"><Field label="Voice part">
+            <div className="grow"><Field label="Voice part" error={errs.voice}>
               <Combo ariaLabel="Voice part" placeholder="Type or choose a voice" value={v.voice_part_id} onChange={(id) => set('voice_part_id', id)}
                 options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
             </Field></div>
           </div>
-          <Field label="District">
+          <Field label="District" error={errs.district}>
             <DistrictInput value={v.district} onChange={(d) => set('district', d)} compact={compact} />
           </Field>
           {staff && (
@@ -81,13 +95,14 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
               <DistrictInput kind="congregation" value={v.congregation ?? ''} onChange={(d) => set('congregation', d)} compact />
             </Field>
           )}
-          <Field label="Contact (optional)">
+          <Field label="Contact (optional)" error={errs.contact}>
             <input className="input" inputMode="tel" value={v.contact} placeholder="+260 9XX XXX XXX" autoComplete="tel"
               onChange={(e) => set('contact', formatContactInput(e.target.value))} />
           </Field>
         </>
       )}
       {extra}
+      {Object.keys(errs).length > 0 && <Alert>Please fix the highlighted {Object.keys(errs).length === 1 ? 'field' : 'fields'}: {Object.keys(errs).map((k) => LABEL[k]).join(', ')}.</Alert>}
       {err && <Alert>{err}</Alert>}
       <button className="btn primary cta block" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
     </form>

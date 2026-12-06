@@ -622,3 +622,15 @@ select, .input { max-width: 100%; }
 /* Chips that pick areas or days change colour smoothly */
 .chips .chip { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
 @media (prefers-reduced-motion: reduce) { .chips .chip { transition: none; } }
+
+/* Fields that are missing or wrong: red, with a short message; both fade in and out smoothly */
+.field .input, .field .choice, .field .choices { transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease, color .25s ease; }
+.field > span:first-child { transition: color .25s ease; }
+.field.has-error > span:first-child { color: var(--danger); }
+.field.has-error .input { border-color: var(--danger); background: var(--danger-soft); }
+.field.has-error .choices { box-shadow: 0 0 0 1.5px var(--danger); border-radius: 16px; }
+.field-err { display: block; color: var(--danger); font-size: .82rem; font-weight: 500; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .28s ease, opacity .28s ease; }
+.field-err.on { max-height: 56px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .field .input, .field .choice, .field .choices, .field > span:first-child, .field-err { transition: none; }
+}
