@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg, fmtDay, fmtTime } from '../../lib/format';
-import type { ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDetailInfo, SignupGrid, SignupGridRow } from '../../lib/types';
+import type { PickKey, ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDetailInfo, SignupGrid, SignupGridRow } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
+import { formatContactInput, contactOk } from '../../lib/format';
+import { EditPersonDialog } from './EditPersonDialog';
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -15,7 +17,7 @@ export function useSignupGrid(listId: string) {
 }
 
 /** People down, days across. Staff open and close each day; each tick shows the time the person was marked. */
-export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canManage: boolean }) {
+export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInfo; canManage: boolean; canFix: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useSignupGrid(list.id);
@@ -24,6 +26,7 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
   const [newDay, setNewDay] = useState(today());
   const [unmark, setUnmark] = useState<{ row: SignupGridRow; day: SignupDay } | null>(null);
   const [removing, setRemoving] = useState<SignupDay | null>(null);
+  const [editing, setEditing] = useState<SignupGridRow | null>(null);
   const [busy, setBusy] = useState('');
   const g = q.data;
   const reload = () => { void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); void qc.invalidateQueries({ queryKey: ['signup-review'] }); };
@@ -120,9 +123,9 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
             <table className="tbl mdgrid">
               <thead>
                 <tr>
-                  <th>Name</th><th>Area</th><th>District</th>{canManage && <th>Contact</th>}
+                  <th>Name</th><th>Area</th><th>District</th><th>Voice</th>{canManage && <th>Contact</th>}
                   {g.days.map((d) => <th className="daycol" key={d.id}>{fmtDay(d.day)}{d.is_open && <div className="muted small">open</div>}</th>)}
-                  <th className="daycol">Days</th>
+                  <th className="daycol">Days</th>{canFix && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -131,7 +134,7 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
                   return (
                     <tr key={r.id}>
                       <td>{r.display_name} {wait && <Badge kind="warn">waiting for review</Badge>}</td>
-                      <td>{r.area}</td><td>{r.district}</td>{canManage && <td>{r.contact}</td>}
+                      <td>{r.area}</td><td>{r.district}</td><td>{r.voice_part}</td>{canManage && <td>{r.contact}</td>}
                       {g.days.map((d) => {
                         const at = r.marks[d.id];
                         return (
@@ -145,6 +148,7 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
                         );
                       })}
                       <td className="daycol"><b>{wait ? '–' : Object.keys(r.marks).length}</b></td>
+                      {canFix && <td><button className="btn small" onClick={() => setEditing(r)}>Edit</button></td>}
                     </tr>
                   );
                 })}
@@ -157,6 +161,7 @@ export function MultiDayTab({ list, canManage }: { list: SignupDetailInfo; canMa
 
       {canManage && <GridExport list={list} grid={g} />}
 
+      {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
       {unmark && (
         <ConfirmDialog title={`Take away ${unmark.row.display_name}'s mark?`} danger confirmLabel="Take away"
           body={<p>They will no longer show as present on {fmtDay(unmark.day.day, true)}. This is saved in the audit log.</p>}
@@ -243,74 +248,113 @@ export function ReviewTab({ list }: { list: SignupDetailInfo }) {
   );
 }
 
-type Field = { key: keyof ReviewPick; label: string; get: (c: ReviewCard) => string | null };
-const FIELDS: Field[] = [
-  { key: 'name', label: 'Name', get: (c) => c.display_name },
-  { key: 'contact', label: 'Phone', get: (c) => c.contact },
-  { key: 'district', label: 'District', get: (c) => c.district },
+type PickField = { key: PickKey; label: string; get: (c: ReviewCard) => string | null; custom?: 'name' | 'contact' | 'district' };
+const FIELDS: PickField[] = [
+  { key: 'name', label: 'Name', get: (c) => c.display_name, custom: 'name' },
+  { key: 'contact', label: 'Phone', get: (c) => c.contact, custom: 'contact' },
+  { key: 'district', label: 'District', get: (c) => c.district, custom: 'district' },
   { key: 'area', label: 'Area', get: (c) => c.area },
   { key: 'voice', label: 'Voice part', get: (c) => c.voice_part },
 ];
+type Choice = 'existing' | 'pending' | 'custom';
+const telHref = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
 
+/** Two sign-ups that may be one person. Where they differ, staff choose per detail which to keep (or type another). */
 function ReviewCardView({ item, listId }: { item: ReviewItem; listId: string }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [pick, setPick] = useState<ReviewPick>({});
-  const [busy, setBusy] = useState('');
   const { entry, existing } = item;
+  const differs = (f: PickField) => { const a = existing ? f.get(existing) : null, b = f.get(entry); return Boolean(a && b && a !== b); };
+  // The newer sign-up is usually the correction, so it is chosen first; staff can change any of them
+  const [pick, setPick] = useState<Partial<Record<PickKey, Choice>>>(() => Object.fromEntries(FIELDS.filter(differs).map((f) => [f.key, 'pending'])));
+  const [typed, setTyped] = useState({ name: '', contact: '', district: '' });
+  const [busy, setBusy] = useState('');
   const done = () => { void qc.invalidateQueries({ queryKey: ['signup-review', listId] }); void qc.invalidateQueries({ queryKey: ['signup-grid'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); };
+  const days = (c: ReviewCard) => (c.days.length ? c.days.map((d) => fmtDay(d)).join(', ') : '—');
+
+  const problem = (): string => {
+    for (const f of FIELDS) {
+      if (pick[f.key] !== 'custom' || !f.custom) continue;
+      const t = typed[f.custom].trim();
+      if (f.custom === 'name' && t.length < 2) return 'Type the name you want to keep.';
+      if (f.custom === 'contact' && (!t || !contactOk(t))) return 'Type the phone number like +260 977 123 456.';
+      if (f.custom === 'district' && t.length < 2) return 'Type the district you want to keep.';
+    }
+    return '';
+  };
   const act = async (action: 'same' | 'different') => {
+    if (action === 'same') { const bad = problem(); if (bad) return toast(bad); }
     setBusy(action);
     try {
-      // Choosing a different name also takes that sign-up's title with it
-      const p: ReviewPick = { ...pick, ...(pick.name ? { title: pick.name } : {}) };
+      const p: ReviewPick = { ...pick };
+      if (pick.name === 'pending') p.title = 'pending';   // the newer name brings its title with it
+      const values: NonNullable<ReviewPick['values']> = {};
+      for (const f of FIELDS) if (pick[f.key] === 'custom' && f.custom) values[f.custom] = typed[f.custom].trim();
+      if (Object.keys(values).length) p.values = values;
       await api.signupReviewResolve(entry.id, action, action === 'same' ? p : {});
-      toast(action === 'same' ? 'Merged. Their days are now together.' : 'Kept as a separate person.');
+      toast(action === 'same' ? 'Merged with the details you chose.' : 'Kept as a separate person.');
       done();
     } catch (e) { toast(errMsg(e)); setBusy(''); }
   };
-  const days = (c: ReviewCard) => (c.days.length ? c.days.map((d) => fmtDay(d)).join(', ') : '—');
 
+  const same = FIELDS.filter((f) => !differs(f));
+  const diff = FIELDS.filter(differs);
   return (
-    <div className="card stack" style={{ gap: 12 }}>
-      <div><b>Is {entry.display_name} the same person as {existing ? existing.display_name : 'an earlier sign-up'}?</b><div className="muted small">{item.reason}</div></div>
-      <div className="reviewrow">
-        <span className="h" />
-        <span className="h">Earlier sign-up</span>
-        <span className="h">New sign-up</span>
-        {FIELDS.map((f) => {
-          const a = existing ? f.get(existing) : null, b = f.get(entry);
-          const differs = Boolean(a && b && a !== b);
-          const chosen = pick[f.key] ?? 'existing';
-          return (
-            <FieldRow key={f.key} label={f.label} a={a} b={b} differs={differs && Boolean(existing)} chosen={chosen} onPick={(v) => setPick((p) => ({ ...p, [f.key]: v }))} name={`${entry.id}-${f.key}`} />
-          );
-        })}
-        <span className="muted">Came on</span><span>{existing ? days(existing) : '—'}</span><span>{days(entry)}</span>
+    <div className="card stack" style={{ gap: 14 }}>
+      <div>
+        <b>Is {entry.display_name} the same person as {existing ? existing.display_name : 'an earlier sign-up'}?</b>
+        <div className="muted small">{item.reason}</div>
       </div>
-      {existing && FIELDS.some((f) => { const a = f.get(existing), b = f.get(entry); return a && b && a !== b; }) && (
-        <div className="muted small">Where the two differ, pick the one to keep if they turn out to be the same person.</div>
+
+      {diff.length > 0 && (
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="muted small">These details are different. Choose which to keep if they are the same person. If you are unsure, call the number to confirm.</div>
+          {diff.map((f) => {
+            const a = existing ? f.get(existing) : null, b = f.get(entry);
+            const set = (c: Choice) => setPick((p) => ({ ...p, [f.key]: c }));
+            const opt = (c: 'existing' | 'pending', who: string, v: string | null) => (
+              <div className={`pickopt ${pick[f.key] === c ? 'on' : ''}`}>
+                <label>
+                  <input type="radio" name={`${entry.id}-${f.key}`} checked={pick[f.key] === c} onChange={() => set(c)} />
+                  <span><small>{who}</small><b>{v}</b></span>
+                </label>
+                {f.key === 'contact' && v && <a className="btn small" href={telHref(v)}>Call</a>}
+              </div>
+            );
+            return (
+              <fieldset className="pickgroup" key={f.key}>
+                <legend>{f.label}</legend>
+                {opt('existing', 'Earlier sign-up', a)}
+                {opt('pending', 'Newer sign-up', b)}
+                {f.custom && (
+                  <div className={`pickopt ${pick[f.key] === 'custom' ? 'on' : ''}`}>
+                    <label>
+                      <input type="radio" name={`${entry.id}-${f.key}`} checked={pick[f.key] === 'custom'} onChange={() => set('custom')} />
+                      <span><small>Type another</small></span>
+                    </label>
+                    <input className="input" inputMode={f.custom === 'contact' ? 'tel' : 'text'} placeholder={f.custom === 'contact' ? '+260 9XX XXX XXX' : f.label}
+                      value={typed[f.custom]} onFocus={() => set('custom')}
+                      onChange={(e) => setTyped((t) => ({ ...t, [f.custom!]: f.custom === 'contact' ? formatContactInput(e.target.value) : e.target.value }))} />
+                  </div>
+                )}
+              </fieldset>
+            );
+          })}
+        </div>
       )}
+
+      <div className="stack" style={{ gap: 2 }}>
+        {same.map((f) => {
+          const a = existing ? f.get(existing) : null, b = f.get(entry);
+          return <div className="pickrow" key={f.key}><span className="muted">{f.label}</span><span>{a ?? b ?? '—'}{!a && b ? <span className="muted small"> (from the newer sign-up)</span> : null}</span></div>;
+        })}
+        <div className="pickrow"><span className="muted">Came on</span><span>{existing ? days(existing) : '—'} {existing ? '+' : ''} {days(entry)}</span></div>
+      </div>
+
       <div className="row">
         <button className="btn primary" disabled={!!busy || !existing} onClick={() => void act('same')}>{busy === 'same' ? 'Merging…' : 'Same person, merge'}</button>
         <button className="btn" disabled={!!busy} onClick={() => void act('different')}>{busy === 'different' ? 'Saving…' : 'Different people, keep separate'}</button>
       </div>
     </div>
-  );
-}
-
-function FieldRow({ label, a, b, differs, chosen, onPick, name }: {
-  label: string; a: string | null; b: string | null; differs: boolean; chosen: 'existing' | 'pending'; onPick: (v: 'existing' | 'pending') => void; name: string;
-}) {
-  return (
-    <>
-      <span className="muted">{label}</span>
-      {differs ? (
-        <>
-          <label><input type="radio" name={name} checked={chosen === 'existing'} onChange={() => onPick('existing')} /><span className="diff">{a}</span></label>
-          <label><input type="radio" name={name} checked={chosen === 'pending'} onChange={() => onPick('pending')} /><span className="diff">{b}</span></label>
-        </>
-      ) : (<><span>{a ?? '—'}</span><span>{b ?? '—'}</span></>)}
-    </>
   );
 }

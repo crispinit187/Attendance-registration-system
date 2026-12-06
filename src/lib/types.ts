@@ -193,6 +193,7 @@ export interface SignupGridRow {
   id: string; display_name: string; full_name: string; area: string | null; district: string | null; voice_part: string | null;
   contact: string | null; person_id: string | null; status: 'new' | 'matched' | 'pending' | 'separate';
   source: 'public' | 'staff' | 'paste'; created_at: string;
+  title_id: string | null; title_specify: string | null; area_id: string | null; voice_part_id: string | null;
   /** day id -> the time they were marked */
   marks: Record<string, string>;
 }
@@ -204,4 +205,6 @@ export interface ReviewCard {
   created_at: string; days: string[];
 }
 export interface ReviewItem { entry: ReviewCard; existing: ReviewCard | null; reason: string }
-export type ReviewPick = Partial<Record<'name' | 'title' | 'contact' | 'area' | 'district' | 'voice', 'existing' | 'pending'>>;
+export type PickKey = 'name' | 'title' | 'contact' | 'area' | 'district' | 'voice';
+/** Per field: keep the earlier sign-up, the newer one, or what was typed in (name, phone and district only). */
+export type ReviewPick = Partial<Record<PickKey, 'existing' | 'pending' | 'custom'>> & { values?: Partial<Record<'name' | 'contact' | 'district', string>> };

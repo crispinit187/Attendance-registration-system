@@ -545,3 +545,15 @@ select, .input { max-width: 100%; }
 .check.big input { width: 28px; height: 28px; flex: none; margin-top: 0; }
 .check.big .hint { font-size: .88rem; }
 .hbar .fill.c5 { background: var(--muted); }
+
+/* Choosing which details to keep when two sign-ups are one person */
+.pickgroup { border: 1px solid var(--border); border-radius: 14px; padding: 6px 10px 10px; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.pickgroup legend { padding: 0 6px; color: var(--muted); font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.pickopt { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; transition: background .2s, border-color .2s; min-width: 0; flex-wrap: wrap; }
+.pickopt.on { background: var(--accent-soft); border-color: var(--accent); }
+.pickopt label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; min-width: 0; flex: 1 1 140px; }
+.pickopt label input { flex: none; margin-top: 4px; }
+.pickopt label span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.pickopt label small { color: var(--muted); font-size: .75rem; }
+.pickopt > .input { flex: 1 1 160px; min-width: 0; }
+.pickrow { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 4px 0; font-size: .92rem; min-width: 0; overflow-wrap: anywhere; }

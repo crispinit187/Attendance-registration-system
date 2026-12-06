@@ -13,6 +13,7 @@ import { PasteTab } from './PasteTab';
 import { QrTab } from './QrTab';
 import { AddPersonDialog } from './AddPersonDialog';
 import { AnalyticsTab } from './AnalyticsTab';
+import { EditPersonDialog } from './EditPersonDialog';
 import { MultiDayTab, ReviewTab, useSignupGrid } from './MultiDayTab';
 
 type Tab = 'entries' | 'paste' | 'qr' | 'grid' | 'review' | 'analytics';
@@ -44,6 +45,7 @@ export function SignupDetail() {
   if (q.error || !list) return wrap(<Alert>{errMsg(q.error ?? 'Sign-up list not found.')} <Link to="/signups">Back to sign-ups</Link></Alert>);
 
   const open = list.status === 'open';
+  const canFix = canAdd && (isAdmin || open);
   const cur: Tab = tab ?? (multi ? 'grid' : 'entries');
   const waiting = gridQ.data ? gridQ.data.rows.filter((r) => r.status === 'pending').length : 0;
   const people = gridQ.data ? gridQ.data.rows.filter((r) => r.status !== 'pending').length : list.entries;
@@ -84,7 +86,7 @@ export function SignupDetail() {
 
       {cur === 'entries' && <EntriesTab list={list} isAdmin={isAdmin} reallyAdmin={reallyAdmin} />}
       {cur === 'paste' && <PasteTab list={list} />}
-      {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} />}
+      {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} canFix={canFix} />}
       {cur === 'review' && <ReviewTab list={list} />}
       {cur === 'analytics' && <AnalyticsTab list={list} days={gridQ.data?.days ?? []} />}
       {cur === 'qr' && <QrTab list={list} isAdmin={canEdit} />}
@@ -106,6 +108,8 @@ const srcLabel = (e: SignupEntry) =>
   e.source === 'public' ? 'QR or link' : e.source === 'paste' ? `Pasted by ${e.added_by_name ?? 'staff'}` : `Added by ${e.added_by_name ?? 'staff'}`;
 
 function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; isAdmin: boolean; reallyAdmin: boolean }) {
+  const canAddHere = useCanAddPerson();
+  const canFix = canAddHere && (isAdmin || list.status === 'open');   // managers any time, registrars while the list is open
   const qc = useQueryClient();
   const toast = useToast();
   const [withRemoved, setWithRemoved] = useState(false);
@@ -175,7 +179,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
                     <td>{fmtDateTime(r.created_at)}<div className="muted small">{srcLabel(r)}</div></td>
                     <td style={{ textDecoration: 'none' }}>
                       <div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
-                        {!r.removed && r.can_edit && <button className="btn small" onClick={() => setEditing(r)}>Edit</button>}
+                        {!r.removed && (r.can_edit || canFix) && <button className="btn small" onClick={() => setEditing(r)}>Edit</button>}
                         {!r.removed && reallyAdmin && !r.person_id && <button className="btn small" onClick={() => void startAccount(r)}>Create account</button>}
                         {!r.removed && reallyAdmin && !r.person_id && <button className="btn small ghost" onClick={() => setMerging(r)}>Merge…</button>}
                         {!r.removed && r.can_edit && <button className="btn small danger" onClick={() => setRemoving(r)}>Remove</button>}
@@ -196,7 +200,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
 
       {isAdmin && <SignupExport list={list} rows={live} filtered={Boolean(fq || fa || fd || fv)} />}
 
-      {editing && <EditEntry entry={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
+      {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
       {removing && (
         <ConfirmDialog title={`Remove ${removing.display_name}?`} danger askReason confirmLabel="Remove"
           body={<p>They stop counting on this sign-up list. The removal and your reason are saved in the audit log{isAdmin ? ', and you can restore them later' : ''}.</p>}
@@ -236,31 +240,6 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
       )}
       {invite && <InviteMember entry={invite.entry} personId={invite.personId} onClose={() => { setInvite(null); reload(); }} />}
     </div>
-  );
-}
-
-function EditEntry({ entry, list, onClose, onSaved }: { entry: SignupEntry; list: SignupDetailInfo; onClose: () => void; onSaved: () => void }) {
-  const toast = useToast();
-  const [pending, setPending] = useState<{ v: ProfileInput; status: string; matches: SignupMatch[] } | null>(null);
-  const init: ProfileInput = {
-    title_id: entry.title_id, title_specify: entry.title_specify ?? '', full_name: entry.full_name, area_id: entry.area_id,
-    voice_part_id: entry.voice_part_id, district: entry.district ?? '', contact: entry.contact ?? '',
-  };
-  const save = async (v: ProfileInput, force: boolean) => {
-    const r = await api.signupUpdate(entry.id, v, force);
-    if (r.status === 'saved') onSaved(); else setPending({ v, status: r.status, matches: r.matches ?? [] });
-  };
-  return (
-    <Modal title="Edit sign-up" onClose={onClose}>
-      <PersonForm relaxed initial={init} submitLabel="Save" voiceIds={list.voice_part_ids} areaIds={list.allowed_area_ids} onSubmit={(v) => save(v, false)}
-        extra={pending && (
-          <div className="alert warn stack" style={{ gap: 8 }}>
-            <b>{pending.status === 'already' ? 'This name is already on the list in the same district.' : 'A very similar name is already on this list.'}</b>
-            {pending.matches.map((m) => <div key={m.id} className="small">{m.name}</div>)}
-            <button type="button" className="btn small" onClick={() => void save(pending.v, true).catch((x) => toast(errMsg(x)))}>Save anyway, it is a different person</button>
-          </div>
-        )} />
-    </Modal>
   );
 }
 
