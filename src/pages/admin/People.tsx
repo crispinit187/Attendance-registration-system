@@ -22,6 +22,7 @@ export function People() {
   const [q, setQ] = useState(sp.get('q') ?? '');
   const [hist, setHist] = useState<Person | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [onlySignup, setOnlySignup] = useState(false);
   const [edit, setEdit] = useState<Person | 'new' | null>(null);
   const [merge, setMerge] = useState<Person | null>(null);
   const [del, setDel] = useState<Person | null>(null);
@@ -39,7 +40,7 @@ export function People() {
     return new Map((accounts.data ?? []).filter((a) => a.person_id).map((a) => [a.person_id as string, a.disabled ? 'disabled' : st.has(a.id) && !st.get(a.id)!.verified_at ? 'pending' : 'active']));
   }, [accounts.data, statuses.data]);
   const hasAcc = useMemo(() => new Set((accounts.data ?? []).map((a) => a.person_id).filter(Boolean)), [accounts.data]);
-  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!q || p.full_name.toLowerCase().includes(q.toLowerCase())));
+  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!onlySignup || p.from_signup) && (!q || p.full_name.toLowerCase().includes(q.toLowerCase())));
   const reload = () => { void qc.invalidateQueries({ queryKey: ['people'] }); void qc.invalidateQueries({ queryKey: ['district-groups'] }); void qc.invalidateQueries({ queryKey: ['congregation-groups'] }); };
 
   if (people.isLoading) return <div className="page wide"><Loading /></div>;
@@ -56,6 +57,7 @@ export function People() {
       <div className="row">
         <input className="input grow" placeholder="Search by name…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
+        <label className="check small"><input type="checkbox" checked={onlySignup} onChange={(e) => setOnlySignup(e.target.checked)} />Only from sign-ups</label>
       </div>
       <div className="table-wrap" style={{ maxHeight: '70dvh', overflowY: 'auto' }}>
         <table className="tbl">
@@ -63,7 +65,7 @@ export function People() {
           <tbody>
             {shown.map((p) => (
               <tr key={p.id}>
-                <td><b>{[p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name].filter(Boolean).join(' ')}</b> {p.archived && <Badge kind="warn">archived</Badge>}</td>
+                <td><b>{[p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name].filter(Boolean).join(' ')}</b> {p.archived && <Badge kind="warn">archived</Badge>} {p.from_signup && <Badge kind="accent">from sign-up</Badge>}</td>
                 <td>{p.area_id ? aname.get(p.area_id) : ''}</td>
                 <td>{p.district_group_id ? gname.get(p.district_group_id) : ''}</td>
                 <td>{p.congregation_group_id ? cname.get(p.congregation_group_id) : ''}</td>

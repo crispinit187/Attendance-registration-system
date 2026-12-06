@@ -197,3 +197,9 @@ Each role now opens on its own home screen, built from one database call, `role_
 - **Registrar** (`/registrar`): the open list with their own count, Mark someone present (the marking screen is now at `/registrar/mark`), the venue screen, open sign-ups and their last marks with Undo.
 - **Reviewer** (`/review`): read only overview with attendance across the event, tracker progress, areas and voice parts. The attendance table and reports are at `/review/attendance`.
 Late marks stay admin-only, so they appear only on the admin dashboard.
+
+## People from sign-ups, and merging districts (run `31_signup_people_and_district_merge.sql` after 30, then `32_signup_people_backfill.sql` once)
+- A new sign-up now gets a People record straight away, so the person can be marked present. A clear match with someone already in People (same phone and a similar name, or the same name in the same district) is linked to that person instead. A doubtful match (a similar name and nothing else to confirm it) is left alone: an admin decides with "add to People" or "merge". Sign-ups waiting for review are not created until they are resolved.
+- People created this way carry a "from sign-up" label, and the People page has an "Only from sign-ups" filter. Spelling mistakes show up on the Possible duplicates page and can be merged there.
+- `32` does the same for the sign-ups that were already in the system. It is safe to run more than once.
+- Merging two districts now also moves the sign-up entries, which fixes the "violates foreign key constraint" error.

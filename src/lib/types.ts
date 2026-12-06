@@ -12,7 +12,7 @@ export interface Lookup { id: string; name: string; sort: number; active: boolea
 export interface Person {
   id: string; title_id: string | null; title_specify: string | null; full_name: string;
   area_id: string | null; district_group_id: string | null; congregation_group_id: string | null; voice_part_id: string | null;
-  contact: string | null; archived: boolean; created_at: string; merged_into: string | null;
+  contact: string | null; archived: boolean; created_at: string; merged_into: string | null; from_signup?: boolean;
 }
 export interface EventRow { id: string; name: string; created_at: string; archived_at: string | null }
 export interface ListRow {
