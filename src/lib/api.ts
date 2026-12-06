@@ -4,7 +4,7 @@ import type {
   Account, AccountStatus, DuplicatePair, ImportMap, ImportResult, ImportRowIn, TrackerAnalytics, TrackerCard, TrackerEvent, TrackerGrid, TrackerPersonInput, AttendanceRow, AuditFilter, AuditRow, LateMark, PersonHistory, RecentAction, SyncResult, Breakdown, DistrictGroup, EventRow, Grant, HistoryRow, ListRow,
   Lookup, OpenList, PasteResult, PasteRowIn, Person, PersonCard, PresentRow, ProfileInput, QrPayload,
   SignupDetailInfo, SignupEntry, SignupListRow, SignupMatch, SignupQrPayload, TeamMember,
-  ReviewItem, ReviewPick, SignupAddResult, SignupGrid, SignupPersonHit,
+  ReviewItem, ReviewPick, AdminDash, SignupAddResult, SignupGrid, SignupPersonHit,
 } from './types';
 
 async function fn(action: string, id: string) {
@@ -247,6 +247,7 @@ export const api = {
     }),
 
   // multi-day sign-ups
+  adminDashboard: (event: string | null) => rpc<AdminDash>('admin_dashboard', { p_event: event }),
   signupAnalytics: (list: string, day: string | null) => rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_day: day }),
   signupGrid: (list: string) => rpc<SignupGrid>('signup_grid', { p_list: list }),
   signupDayAdd: (list: string, day: string) => rpc<string>('signup_day_add', { p_list: list, p_day: day }),

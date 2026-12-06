@@ -208,3 +208,19 @@ export interface ReviewItem { entry: ReviewCard; existing: ReviewCard | null; re
 export type PickKey = 'name' | 'title' | 'contact' | 'area' | 'district' | 'voice';
 /** Per field: keep the earlier sign-up, the newer one, or what was typed in (name, phone and district only). */
 export type ReviewPick = Partial<Record<PickKey, 'existing' | 'pending' | 'custom'>> & { values?: Partial<Record<'name' | 'contact' | 'district', string>> };
+
+/** Everything the admin dashboard shows, from one database call. */
+export interface AdminDash {
+  event_id: string | null;
+  events: { id: string; name: string }[];
+  strip: { present_now: number; signed_today: number; signed_yesterday: number; people: number; with_accounts: number; attention: number; attention_kinds: number };
+  open_lists: { id: string; title: string; event_id: string; event_name: string; opened_at: string; present: number; location_check: boolean; radius_m: number;
+    rotating_qr: boolean; rotation_seconds: number; areas: string; curve: number[] }[];
+  open_signups: { id: string; title: string; multi_day: boolean; day: string | null; people: number; today: number; pending: number }[];
+  open_trackers: { id: string; event_id: string; title: string; event_name: string; date: string; ticks: number; expected: number | null; people: number }[];
+  attention: { key: 'review' | 'duplicates' | 'late' | 'long_open'; count: number; label: string; detail: string | null; hours?: number }[];
+  event_lists: { id: string; title: string; status: string; total: number }[];
+  focus: { id: string; title: string; areas: { name: string; n: number }[] } | null;
+  signup_focus: { id: string; title: string; multi_day: boolean; voices: { name: string; n: number }[] } | null;
+  recent: AuditRow[];
+}
