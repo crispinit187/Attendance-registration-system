@@ -15,6 +15,9 @@ import { AddPersonDialog } from './AddPersonDialog';
 import { AnalyticsTab } from './AnalyticsTab';
 import { EditPersonDialog } from './EditPersonDialog';
 import { MultiDayTab, ReviewTab, useSignupGrid } from './MultiDayTab';
+import { useLookups } from '../../lib/auth';
+import { EntryFilterBar } from '../../components/EntryFilterBar';
+import { emptyFilt, entryOptions, entryPasses, filtActive, type Filt } from '../../lib/entryFilter';
 
 type Tab = 'entries' | 'paste' | 'qr' | 'grid' | 'review' | 'analytics';
 
@@ -113,10 +116,9 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
   const qc = useQueryClient();
   const toast = useToast();
   const [withRemoved, setWithRemoved] = useState(false);
-  const [fq, setFq] = useState('');
-  const [fa, setFa] = useState('');
-  const [fd, setFd] = useState('');
-  const [fv, setFv] = useState('');
+  const [f, setF] = useState<Filt>(emptyFilt);
+  const { titles } = useLookups();
+  const tnames = useMemo(() => new Map(titles.map((t) => [t.id, t.name])), [titles]);
   const [editing, setEditing] = useState<SignupEntry | null>(null);
   const [removing, setRemoving] = useState<SignupEntry | null>(null);
   const [purging, setPurging] = useState<SignupEntry | null>(null);   // a removed entry the admin is deleting for good
@@ -129,12 +131,8 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
     void qc.invalidateQueries({ queryKey: ['signup-entries'] }); void qc.invalidateQueries({ queryKey: ['signup'] });
     void qc.invalidateQueries({ queryKey: ['signup-lists'] }); void qc.invalidateQueries({ queryKey: ['people'] });
   };
-  const opts = useMemo(() => {
-    const u = (f: (r: SignupEntry) => string | null) => [...new Set(rows.map(f).filter(Boolean) as string[])].sort();
-    return { areas: u((r) => r.area), districts: u((r) => r.district), voices: u((r) => r.voice_part) };
-  }, [rows]);
-  const shown = rows.filter((r) =>
-    (!fq || r.display_name.toLowerCase().includes(fq.toLowerCase())) && (!fa || r.area === fa) && (!fd || r.district === fd) && (!fv || r.voice_part === fv));
+  const opts = useMemo(() => entryOptions(rows, tnames), [rows, tnames]);
+  const shown = rows.filter((r) => entryPasses(r, f, tnames, isAdmin));
   const live = shown.filter((r) => !r.removed);
 
   const startAccount = async (e: SignupEntry) => {
@@ -152,12 +150,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
           <h3 style={{ margin: 0 }}>Everyone who signed up</h3>
           <label className="check small"><input type="checkbox" checked={withRemoved} onChange={(e) => setWithRemoved(e.target.checked)} />Show removed</label>
         </div>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <input className="input grow" style={{ minWidth: 160 }} placeholder="Search name…" value={fq} onChange={(e) => setFq(e.target.value)} />
-          <select className="input" style={{ width: 'auto' }} value={fa} onChange={(e) => setFa(e.target.value)}><option value="">All areas</option>{opts.areas.map((a) => <option key={a}>{a}</option>)}</select>
-          <select className="input" style={{ width: 'auto' }} value={fv} onChange={(e) => setFv(e.target.value)}><option value="">All voice parts</option>{opts.voices.map((a) => <option key={a}>{a}</option>)}</select>
-          <select className="input" style={{ width: 'auto' }} value={fd} onChange={(e) => setFd(e.target.value)}><option value="">All districts</option>{opts.districts.map((a) => <option key={a}>{a}</option>)}</select>
-        </div>
+        <EntryFilterBar f={f} setF={setF} opts={opts} shown={shown.length} total={rows.length} withContact={isAdmin} />
         {rowsQ.error && <Alert>{errMsg(rowsQ.error)}</Alert>}
         {rowsQ.isLoading ? <Loading /> : !shown.length ? (
           <p className="muted center" style={{ padding: 24 }}>{rows.length ? 'Nobody matches those filters.' : 'Nobody has signed up yet. Show the QR code, share the link, or paste a list.'}</p>
@@ -198,7 +191,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
         </p>}
       </div>
 
-      {isAdmin && <SignupExport list={list} rows={live} filtered={Boolean(fq || fa || fd || fv)} />}
+      {isAdmin && <SignupExport list={list} rows={live} filtered={filtActive(f)} />}
 
       {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
       {removing && (

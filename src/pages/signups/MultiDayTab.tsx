@@ -6,6 +6,9 @@ import type { PickKey, ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDeta
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { formatContactInput, contactOk } from '../../lib/format';
 import { EditPersonDialog } from './EditPersonDialog';
+import { useLookups } from '../../lib/auth';
+import { EntryFilterBar } from '../../components/EntryFilterBar';
+import { emptyFilt, entryOptions, entryPasses, type Filt } from '../../lib/entryFilter';
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -21,7 +24,9 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   const qc = useQueryClient();
   const toast = useToast();
   const q = useSignupGrid(list.id);
-  const [fq, setFq] = useState('');
+  const [f, setF] = useState<Filt>(emptyFilt);
+  const { titles } = useLookups();
+  const tnames = useMemo(() => new Map(titles.map((t) => [t.id, t.name])), [titles]);
   const [showWaiting, setShowWaiting] = useState(true);
   const [newDay, setNewDay] = useState(today());
   const [unmark, setUnmark] = useState<{ row: SignupGridRow; day: SignupDay } | null>(null);
@@ -36,6 +41,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   };
 
   const confirmed = useMemo(() => (g ? confirmedRows(g) : []), [g]);
+  const opts = useMemo(() => entryOptions(g?.rows ?? [], tnames), [g, tnames]);
   const stats = useMemo(() => {
     if (!g) return null;
     const days = g.days.length;
@@ -46,7 +52,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
 
   if (q.isLoading) return <Loading />;
   if (q.error || !g || !stats) return <Alert>{errMsg(q.error ?? 'Could not load the days.')}</Alert>;
-  const shown = g.rows.filter((r) => (showWaiting || r.status !== 'pending') && (!fq || r.display_name.toLowerCase().includes(fq.toLowerCase())));
+  const shown = g.rows.filter((r) => (showWaiting || r.status !== 'pending') && entryPasses(r, f, tnames, canManage));
   const peak = Math.max(1, ...g.days.map((d) => d.present));
   const dayLocked = (d: SignupDay) => !canManage && !d.is_open;
 
@@ -115,9 +121,9 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
           <h3 style={{ margin: 0 }}>Attendance</h3>
           {stats.waiting > 0 && <label className="check small"><input type="checkbox" checked={showWaiting} onChange={(e) => setShowWaiting(e.target.checked)} />Show people waiting for review</label>}
         </div>
-        <input className="input" style={{ marginBottom: 10 }} placeholder="Search name…" value={fq} onChange={(e) => setFq(e.target.value)} />
+        <EntryFilterBar f={f} setF={setF} opts={opts} shown={shown.length} total={g.rows.length} withContact={canManage} />
         {!shown.length ? (
-          <p className="muted center" style={{ padding: 24 }}>{g.rows.length ? 'Nobody matches that search.' : 'Nobody has signed up yet. Open a day and show the QR code, or add people by hand.'}</p>
+          <p className="muted center" style={{ padding: 24 }}>{g.rows.length ? 'Nobody matches those filters.' : 'Nobody has signed up yet. Open a day and show the QR code, or add people by hand.'}</p>
         ) : (
           <div className="table-wrap" style={{ maxHeight: '64dvh', overflow: 'auto' }}>
             <table className="tbl mdgrid">

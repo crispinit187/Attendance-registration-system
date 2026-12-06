@@ -6,15 +6,22 @@ import { pct, hourLabel } from '../../lib/trackerStats';
 import { SOURCE_LABEL, exportSignupAnalytics, signupFigures, signupHeadline, type Counted, type SignupAnalytics } from '../../lib/signupAnalytics';
 import type { SignupDay, SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading } from '../../components/ui';
+import { NotSetDialog } from './NotSetDialog';
+import type { FilterKey } from '../../lib/entryFilter';
 
 // Blue, teal, red and slate only (no gold in these charts)
 const TONES = ['c1', 'c3', 'c4', 'c5'];
 const TONE_VAR = ['var(--c1)', 'var(--c3)', 'var(--c4)', 'var(--muted)'];
 
-function Bar({ label, n, max, total, cls }: { label: string; n: number; max: number; total: number; cls: string }) {
+function Bar({ label, n, max, total, cls, onOpen }: { label: string; n: number; max: number; total: number; cls: string; onOpen?: () => void }) {
   return (
     <div className="hbar">
-      <div className="t"><span>{label}</span><span>{n} · {pct(n, total)}%</span></div>
+      <div className="t">
+        {onOpen
+          ? <button type="button" className="btn small ghost" style={{ padding: '0 6px', minHeight: 0, textDecoration: 'underline' }} onClick={onOpen} title="See who left this empty">{label}</button>
+          : <span>{label}</span>}
+        <span>{n} · {pct(n, total)}%</span>
+      </div>
       <div className="track"><div className={`fill ${cls}`} style={{ width: `${Math.max(n > 0 ? 2 : 0, (n / Math.max(1, max)) * 100)}%` }} /></div>
     </div>
   );
@@ -22,11 +29,11 @@ function Bar({ label, n, max, total, cls }: { label: string; n: number; max: num
 const Block = ({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) => (
   <div className="card flat stack" style={{ gap: 10 }}><h3 style={{ margin: 0 }}>{title}</h3>{note && <p className="muted small" style={{ margin: 0 }}>{note}</p>}{children}</div>
 );
-function Bars({ rows, total, cls, limit = 12 }: { rows: Counted[]; total: number; cls: string; limit?: number }) {
+function Bars({ rows, total, cls, limit = 12, onNotSet }: { rows: Counted[]; total: number; cls: string; limit?: number; onNotSet?: () => void }) {
   if (!rows.length) return <p className="muted small" style={{ margin: 0 }}>No data yet.</p>;
   return (
     <>
-      {rows.slice(0, limit).map((r) => <Bar key={r.name} label={r.name} n={r.n} max={rows[0]!.n} total={total} cls={cls} />)}
+      {rows.slice(0, limit).map((r) => <Bar key={r.name} label={r.name} n={r.n} max={rows[0]!.n} total={total} cls={cls} onOpen={r.name === 'Not set' ? onNotSet : undefined} />)}
       {rows.length > limit && <span className="muted small">and {rows.length - limit} more</span>}
     </>
   );
@@ -63,6 +70,7 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
   const [day, setDay] = useState<string>('');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const [notSet, setNotSet] = useState<FilterKey | null>(null);
   const q = useQuery({
     queryKey: ['signup-analytics', list.id, day], queryFn: () => api.signupAnalytics(list.id, day || null),
     refetchInterval: 30_000, placeholderData: (prev) => prev,
@@ -101,10 +109,10 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
       <div className="statrow">{figs.map(([label, value]) => <div className="stat" key={label}><b>{value}</b><span>{label}</span></div>)}</div>
 
       <div className="grid c2">
-        <Block title="By district"><Bars rows={a.districts} total={a.total} cls="c1" /></Block>
-        <Block title="By area"><Bars rows={a.areas} total={a.total} cls="c3" /></Block>
-        <Block title="By voice part"><Bars rows={a.voices} total={a.total} cls="c1" /></Block>
-        <Block title="By title"><Bars rows={a.titles} total={a.total} cls="c3" /></Block>
+        <Block title="By district"><Bars rows={a.districts} total={a.total} cls="c1" onNotSet={() => setNotSet('district')} /></Block>
+        <Block title="By area"><Bars rows={a.areas} total={a.total} cls="c3" onNotSet={() => setNotSet('area')} /></Block>
+        <Block title="By voice part"><Bars rows={a.voices} total={a.total} cls="c1" onNotSet={() => setNotSet('voice')} /></Block>
+        <Block title="By title"><Bars rows={a.titles} total={a.total} cls="c3" onNotSet={() => setNotSet('title')} /></Block>
       </div>
 
       {a.days.length > 0 && (
@@ -144,9 +152,10 @@ export function AnalyticsTab({ list, days }: { list: SignupDetailInfo; days: Sig
           <li>People who were removed are not counted.</li>
           {list.multi_day && <li>People waiting for review are left out of every figure until a manager confirms them.</li>}
           <li>Spellings of districts are grouped automatically, so small typos count as one place.</li>
-          {a.districts.some((d) => d.name === 'Not set') && <li>Some people have no district; they show as “Not set”.</li>}
+          {[a.districts, a.areas, a.voices, a.titles].some((l) => l.some((d) => d.name === 'Not set')) && <li>Where someone left a field empty it shows as “Not set”. Tap it to see who.</li>}
         </ul>
       </Block>
+      {notSet && <NotSetDialog list={list} field={notSet} day={day} onClose={() => setNotSet(null)} />}
     </div>
   );
 }

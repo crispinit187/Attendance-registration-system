@@ -10,6 +10,8 @@ import { PersonForm, profileFromPerson } from '../../components/PersonForm';
 import { useLookups } from '../../lib/auth';
 import { PersonHistoryDialog } from '../../components/PersonHistory';
 import { matchesAll } from '../../lib/search';
+import { FilterSelect } from '../../components/EntryFilterBar';
+import { NOT_SET } from '../../lib/entryFilter';
 
 export function People() {
   const qc = useQueryClient();
@@ -24,6 +26,8 @@ export function People() {
   const [hist, setHist] = useState<Person | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [onlySignup, setOnlySignup] = useState(false);
+  const [fl, setFl] = useState({ title: '', area: '', district: '', cong: '', voice: '' });
+  const [noPhone, setNoPhone] = useState(false);
   const [edit, setEdit] = useState<Person | 'new' | null>(null);
   const [merge, setMerge] = useState<Person | null>(null);
   const [del, setDel] = useState<Person | null>(null);
@@ -41,7 +45,13 @@ export function People() {
     return new Map((accounts.data ?? []).filter((a) => a.person_id).map((a) => [a.person_id as string, a.disabled ? 'disabled' : st.has(a.id) && !st.get(a.id)!.verified_at ? 'pending' : 'active']));
   }, [accounts.data, statuses.data]);
   const hasAcc = useMemo(() => new Set((accounts.data ?? []).map((a) => a.person_id).filter(Boolean)), [accounts.data]);
-  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!onlySignup || p.from_signup) && matchesAll(q, [
+  const ok = (want: string, have: string) => !want || (want === NOT_SET ? !have : have === want);
+  const titleText = (p: Person) => (p.title_id ? (p.title_specify ?? tname.get(p.title_id) ?? '') : '');
+  const filtersOn = Boolean(fl.title || fl.area || fl.district || fl.cong || fl.voice || noPhone);
+  const shown = (people.data ?? []).filter((p) => (showArchived ? true : !p.archived) && !p.merged_into && (!onlySignup || p.from_signup)
+    && ok(fl.title, titleText(p)) && ok(fl.area, p.area_id ? aname.get(p.area_id) ?? '' : '') && ok(fl.district, p.district_group_id ? gname.get(p.district_group_id) ?? '' : '')
+    && ok(fl.cong, p.congregation_group_id ? cname.get(p.congregation_group_id) ?? '' : '') && ok(fl.voice, p.voice_part_id ? vname.get(p.voice_part_id) ?? '' : '')
+    && (!noPhone || !(p.contact ?? '').trim()) && matchesAll(q, [
     p.title_id ? (p.title_specify ?? tname.get(p.title_id)) : '', p.full_name, p.area_id ? aname.get(p.area_id) : '',
     p.district_group_id ? gname.get(p.district_group_id) : '', p.congregation_group_id ? cname.get(p.congregation_group_id) : '',
     p.voice_part_id ? vname.get(p.voice_part_id) : '', p.contact,
@@ -64,6 +74,16 @@ export function People() {
         <input className="input grow" placeholder="Search name, area, district, congregation, voice, phone, account…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
         <label className="check small"><input type="checkbox" checked={onlySignup} onChange={(e) => setOnlySignup(e.target.checked)} />Only from sign-ups</label>
+      </div>
+      <div className="row">
+        <FilterSelect all="All titles" value={fl.title} onChange={(v) => setFl({ ...fl, title: v })} options={titles.map((t) => t.name)} />
+        <FilterSelect all="All areas" value={fl.area} onChange={(v) => setFl({ ...fl, area: v })} options={areas.map((t) => t.name)} />
+        <FilterSelect all="All districts" value={fl.district} onChange={(v) => setFl({ ...fl, district: v })} options={[...gname.values()].sort((a, b) => a.localeCompare(b))} />
+        <FilterSelect all="All congregations" value={fl.cong} onChange={(v) => setFl({ ...fl, cong: v })} options={[...cname.values()].sort((a, b) => a.localeCompare(b))} />
+        <FilterSelect all="All voice parts" value={fl.voice} onChange={(v) => setFl({ ...fl, voice: v })} options={voices.map((t) => t.name)} />
+        <label className="check small"><input type="checkbox" checked={noPhone} onChange={(e) => setNoPhone(e.target.checked)} />No phone number</label>
+        {(filtersOn || q) && <button className="btn small ghost" onClick={() => { setFl({ title: '', area: '', district: '', cong: '', voice: '' }); setNoPhone(false); setQ(''); }}>Clear</button>}
+        {(filtersOn || q) && <span className="muted small">Showing {shown.length}</span>}
       </div>
       <div className="table-wrap" style={{ maxHeight: '70dvh', overflowY: 'auto' }}>
         <table className="tbl">

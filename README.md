@@ -214,3 +214,7 @@ Late marks stay admin-only, so they appear only on the admin dashboard.
 - Districts and Congregations have a search box too. It searches the group name, its spellings and the names and phone numbers of the people in it.
 - The number of people in a district or congregation is a button. It opens the list of those people (searchable, with "select all shown") and moves the chosen ones to another group or to a new one typed by hand. A typed name is used exactly as written. For districts the people's sign-ups move with them.
 - Each move is remembered and listed under "Earlier moves of people", with an Undo. People who were changed again since stay where they are.
+
+## Search and "Not set" filters on sign-ups and People (no SQL to run)
+
+The sign-up Entries tab and the multi-day Days grid search every field (name, title, area, district, voice part, and phone for staff who may see it) and have Title, Area, Voice part and District filters, each with a "Not set" choice for people who left that field empty. People has the same kind of filters (title, area, district, congregation, voice part) and a "No phone number" box. A title is optional, so "Not set" is a normal value, not an error. In the sign-up analytics, "Not set" on any bar can be tapped to see who left that field empty, with an Edit button to fill it in if it is known.
