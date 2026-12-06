@@ -73,8 +73,8 @@ export function needsDetails(account: Account | null, person: Person | null) {
 export function homeFor(role: string | undefined): string {
   switch (role) {
     case 'admin': return '/admin';
-    case 'manager': return '/manage/lists';
-    case 'list_manager': return '/trackers';
+    case 'manager': return '/manage';
+    case 'list_manager': return '/manage';
     case 'reviewer': return '/review';
     case 'registrar': return '/registrar';
     default: return '/app';

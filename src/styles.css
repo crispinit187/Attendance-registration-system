@@ -605,3 +605,16 @@ select, .input { max-width: 100%; }
 @media (max-width: 1000px) { .dash-strip, .dash-quick { grid-template-columns: repeat(2, 1fr); } .dash-now { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .dash-now, .dash-cols, .dash-cols.even { grid-template-columns: 1fr; } .dash-big { font-size: 44px; } }
 @media (prefers-reduced-motion: reduce) { .dash-rise, .dash-draw, .dash-fade, .dash-live i { animation: none !important; opacity: 1; transform: none; stroke-dashoffset: 0; } .dash-col i, .dash .fill { transition: none !important; } }
+
+/* ---------- Role dashboards ---------- */
+.dash-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dash-tile { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 18px; background: var(--accent); color: #fff; text-decoration: none; transition: transform .15s; }
+.dash-tile:active { transform: scale(.98); }
+.dash-tile b { font-family: var(--serif); font-size: 20px; line-height: 1.2; }
+.dash-tile span { opacity: .85; font-size: 14px; }
+.dash-tile.alt { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.dash-tile.alt span { color: var(--muted); opacity: 1; }
+.dash-ro { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .dash-tile { transition: none; } }
+.bottomnav.six { padding: 8px 4px 12px; justify-content: stretch; }
+.bottomnav.six a, .bottomnav.six button { flex: 1 1 0; min-width: 0; font-size: 11px; }

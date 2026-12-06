@@ -9,7 +9,7 @@ export function StaffTop() {
   if (account?.role !== 'registrar') return null;
   return (
     <div className="pageHead">
-      <div><div className="muted" style={{ fontSize: 13 }}>Registrar</div><BackButton to="/registrar">Back to attendance</BackButton></div>
+      <div><div className="muted" style={{ fontSize: 13 }}>Registrar</div><BackButton to="/registrar">Back to home</BackButton></div>
       <HeaderActions />
     </div>
   );

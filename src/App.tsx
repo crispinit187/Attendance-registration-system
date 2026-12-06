@@ -17,6 +17,9 @@ import { History } from './pages/member/History';
 import { Profile } from './pages/member/Profile';
 import { MyAccount } from './pages/MyAccount';
 import { Registrar } from './pages/registrar/Registrar';
+import { RegistrarHome } from './pages/registrar/RegistrarHome';
+import { ManagerDashboard } from './pages/manage/ManagerDashboard';
+import { ReviewerHome } from './pages/reviewer/ReviewerHome';
 import { VenueScreen } from './pages/venue/VenueScreen';
 import { SignupVenue } from './pages/signups/SignupVenue';
 import { Reviewer } from './pages/reviewer/Reviewer';
@@ -120,13 +123,15 @@ export default function App() {
           <Route path="/account" element={<MyAccount />} />
         </Route>
         <Route element={<Guard roles={['registrar']}><Shell /></Guard>}>
-          <Route path="/registrar" element={<Registrar />} />
+          <Route path="/registrar" element={<RegistrarHome />} />
+          <Route path="/registrar/mark" element={<Registrar />} />
         </Route>
         <Route element={<Guard roles={['admin', 'manager', 'list_manager', 'registrar']}><Shell /></Guard>}>
           <Route path="/signups" element={<SignupLists />} />
           <Route path="/signups/:id" element={<SignupDetail />} />
         </Route>
         <Route element={<Guard roles={['manager', 'list_manager']}><Shell /></Guard>}>
+          <Route path="/manage" element={<ManagerDashboard />} />
           <Route path="/manage/lists" element={<Lists />} />
           <Route path="/manage/events/:id" element={<EventDetail />} />
           <Route path="/manage/lists/:id" element={<ListDetail />} />
@@ -138,7 +143,8 @@ export default function App() {
           <Route path="/trackers/:eventId/lists/:listId" element={<TrackerGridPage />} />
         </Route>
         <Route element={<Guard roles={['reviewer']}><Shell /></Guard>}>
-          <Route path="/review" element={<Reviewer />} />
+          <Route path="/review" element={<ReviewerHome />} />
+          <Route path="/review/attendance" element={<Reviewer />} />
         </Route>
         <Route element={<Guard roles={['admin']}><Shell /></Guard>}>
           <Route path="/admin" element={<AdminDashboard />} />

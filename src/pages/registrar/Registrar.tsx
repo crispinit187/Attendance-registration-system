@@ -77,7 +77,7 @@ export function Registrar() {
   return (
     <div className="page stack" style={{ gap: 20, paddingTop: 32 }}>
       <div className="pageHead">
-        <div><div className="muted" style={{ fontSize: 13 }}>Registrar</div><h1>{account?.full_name || account?.email}</h1></div>
+        <div><Link to="/registrar" className="muted" style={{ fontSize: 13 }}>← Home</Link><h1>{account?.full_name || account?.email}</h1></div>
         <HeaderActions />
       </div>
 

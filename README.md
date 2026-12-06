@@ -189,3 +189,11 @@ Every PDF the system makes is drawn by one shared builder, `src/lib/pdfDoc.ts`: 
 
 ## Admin dashboard (run `29_admin_dashboard.sql` after 28)
 The admin home shows the live picture in one screen: quick actions, four key figures (present now, signed up today against yesterday, people on record, things needing attention), what is open right now (attendance list with its arrivals curve, sign-up list, tracker date), a list of things that need attention with a button for each, attendance across the event, area participation, sign-ups by voice part and the latest activity. All numbers come from one database call, `admin_dashboard`, which only admins may run. It refreshes by itself every 15 seconds and whenever something changes. Movement is soft and is switched off for people who ask their device for reduced motion.
+
+## Home screens for event managers, list managers, registrars and reviewers (run `30_role_dashboards.sql` after 29)
+Each role now opens on its own home screen, built from one database call, `role_dashboard`, which limits every figure to the events, lists, sign-up lists and tracker lists that person has been given.
+- **Event manager** (`/manage`): present now, lists open, sign-ups today, things to act on (sign-ups to review, a list open too long), the open attendance list, sign-up and tracker, attendance across the event, areas and voice parts.
+- **List manager** (`/manage`): the live count and arrivals for their open list, the latest arrivals, areas, and their lists with Open and Manage.
+- **Registrar** (`/registrar`): the open list with their own count, Mark someone present (the marking screen is now at `/registrar/mark`), the venue screen, open sign-ups and their last marks with Undo.
+- **Reviewer** (`/review`): read only overview with attendance across the event, tracker progress, areas and voice parts. The attendance table and reports are at `/review/attendance`.
+Late marks stay admin-only, so they appear only on the admin dashboard.

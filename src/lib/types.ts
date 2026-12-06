@@ -224,3 +224,24 @@ export interface AdminDash {
   signup_focus: { id: string; title: string; multi_day: boolean; voices: { name: string; n: number }[] } | null;
   recent: AuditRow[];
 }
+
+/** The home screen data for event managers, list managers, registrars and reviewers. Every figure is limited to what that person may see. */
+export interface RoleDash {
+  role: 'manager' | 'list_manager' | 'registrar' | 'reviewer';
+  event_id: string | null;
+  events: { id: string; name: string }[];
+  strip: { present_now: number; lists_open: number; lists_total: number; signed_today: number; signed_yesterday: number; arrived_hour: number;
+    marked_today: number; mine_today: number; attention: number; attention_kinds: number };
+  open_lists: (AdminDash['open_lists'][number] & { mine: number })[];
+  arrivals: { name: string; area: string | null; at: string }[];
+  mine_recent: { id: string; name: string; list: string; at: string }[];
+  open_signups: AdminDash['open_signups'];
+  open_trackers: AdminDash['open_trackers'];
+  tracker_progress: { id: string; event_id: string; title: string; expected: number | null; people: number; dates: { date: string; ticks: number }[] } | null;
+  attention: AdminDash['attention'];
+  my_lists: { id: string; title: string; status: string; event_name: string; total: number }[];
+  event_lists: AdminDash['event_lists'];
+  event_stats: { total: number; highest: number; held: number; average: number; people: number; highest_title: string | null };
+  focus: { id: string; title: string; areas: { name: string; n: number }[]; voices: { name: string; n: number }[] } | null;
+  signup_focus: AdminDash['signup_focus'];
+}

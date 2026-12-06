@@ -31,22 +31,22 @@ const ADMIN: Item[] = [
   { to: '/admin/exports', label: 'Exports', icon: 'down' },
 ];
 const MANAGER: Item[] = [
+  { to: '/manage', label: 'Dashboard', icon: 'home', end: true },
   { to: '/manage/lists', label: 'Events', icon: 'cal' },
   { to: '/trackers', label: 'Trackers', icon: 'list' },
   { to: '/signups', label: 'Sign-ups', icon: 'link' },
   { to: '/manage/exports', label: 'Exports', icon: 'down' },
 ];
 const LISTMGR: Item[] = [
+  { to: '/manage', label: 'Dashboard', icon: 'home', end: true },
   { to: '/manage/lists', label: 'Attendance', icon: 'cal' },
   { to: '/trackers', label: 'Trackers', icon: 'list' },
   { to: '/signups', label: 'Sign-ups', icon: 'link' },
 ];
-const REVIEWER = [
-  { id: 'rv-top', label: 'Overview', icon: 'home' },
-  { id: 'rv-access', label: 'Lists', icon: 'list' },
-  { id: 'rv-attendance', label: 'Attendance', icon: 'users' },
-  { id: 'rv-charts', label: 'Analytics', icon: 'chart' },
-  { id: 'rv-export', label: 'Exports', icon: 'down' },
+const REVIEWER: Item[] = [
+  { to: '/review', label: 'Overview', icon: 'home', end: true },
+  { to: '/review/attendance', label: 'Attendance', icon: 'chart' },
+  { to: '/trackers', label: 'Trackers', icon: 'list' },
 ];
 const REGISTRAR = [
   { id: 'rg-mark', label: 'Mark', icon: 'search' },
@@ -109,8 +109,8 @@ export function HeaderActions() {
 
 const pagesFor = (role: string): { to: string; label: string }[] =>
   role === 'admin' ? ADMIN : role === 'manager' ? MANAGER : role === 'list_manager' ? LISTMGR
-    : role === 'registrar' ? [{ to: '/registrar', label: 'Mark attendance' }, { to: '/trackers', label: 'Trackers' }, { to: '/signups', label: 'Sign-ups' }]
-      : role === 'reviewer' ? [{ to: '/review', label: 'Attendance' }, { to: '/trackers', label: 'Trackers' }] : [];
+    : role === 'registrar' ? [{ to: '/registrar', label: 'Home' }, { to: '/registrar/mark', label: 'Mark attendance' }, { to: '/trackers', label: 'Trackers' }, { to: '/signups', label: 'Sign-ups' }]
+      : role === 'reviewer' ? [{ to: '/review', label: 'Overview' }, { to: '/review/attendance', label: 'Attendance' }, { to: '/trackers', label: 'Trackers' }] : [];
 
 const jump = (id: string) => {
   if (id.endsWith('-top')) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -200,7 +200,7 @@ export function Shell() {
   const [active, setActive] = useState('');
   const loc = useLocation();
   const nav = useNavigate();
-  const onRegistrar = loc.pathname === '/registrar';
+  const onRegistrar = loc.pathname === '/registrar/mark';
   const sideRef = useRef<HTMLElement>(null);
   useNavPill(sideRef, [loc.pathname, active, role]);
   const name = account?.full_name || account?.email || '';
@@ -225,10 +225,11 @@ export function Shell() {
       <div className="shell">
         <AnimatedOutlet />
         <OfflineBar onDone={done} /><SearchHost pages={pagesFor(role)} />
-        <nav className="bottomnav" aria-label="Main">
+        <nav className="bottomnav six" aria-label="Main">
+          <NavLink to="/registrar" end className={({ isActive }) => (isActive ? 'active' : '')}><Icon name="home" size={22} />Home</NavLink>
           {REGISTRAR.map((i) => (
             <button key={i.id} className={onRegistrar && (active === i.id || (!active && i.id === 'rg-mark')) ? 'active' : ''}
-              onClick={() => { setActive(i.id); if (onRegistrar) jump(i.id); else { nav('/registrar'); setTimeout(() => jump(i.id), 250); } }}><Icon name={i.icon} size={22} />{i.label}</button>
+              onClick={() => { setActive(i.id); if (onRegistrar) jump(i.id); else { nav('/registrar/mark'); setTimeout(() => jump(i.id), 250); } }}><Icon name={i.icon} size={22} />{i.label}</button>
           ))}
           <NavLink to="/trackers" className={({ isActive }) => (isActive ? 'active' : '')}><Icon name="list" size={22} />Trackers</NavLink>
           <NavLink to="/signups" className={({ isActive }) => (isActive ? 'active' : '')}><Icon name="link" size={22} />Sign-ups</NavLink>
@@ -239,8 +240,7 @@ export function Shell() {
 
   // Admin, event manager and reviewer: sidebar on desktop, top bar on phones.
   const isAdmin = role === 'admin';
-  const onTrackers = loc.pathname.startsWith('/trackers');
-  const items = isAdmin ? ADMIN : role === 'manager' ? MANAGER : role === 'list_manager' ? LISTMGR : role === 'reviewer' && onTrackers ? [{ to: '/review', label: 'Attendance', icon: 'chart' }, { to: '/trackers', label: 'Trackers', icon: 'list' }] : null;
+  const items = isAdmin ? ADMIN : role === 'manager' ? MANAGER : role === 'list_manager' ? LISTMGR : role === 'reviewer' ? REVIEWER : null;
   return (
     <div className="shell admin">
       <nav className="sidenav" aria-label="Sections" ref={sideRef}>
@@ -248,7 +248,7 @@ export function Shell() {
         <div className="brand" style={{ padding: '0 8px 18px', margin: 0, fontSize: 12 }}><Logo size={36} /><div>Attendance<br />Registration</div></div>
         {items
           ? items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => (isActive ? 'active' : '')}>{i.label}</NavLink>)
-          : <>{REVIEWER.map((i) => <a key={i.id} href="#" className={(active || 'rv-top') === i.id ? 'active' : ''} onClick={(e) => { e.preventDefault(); setActive(i.id); jump(i.id); }}>{i.label}</a>)}<NavLink to="/trackers" className={({ isActive }) => (isActive ? 'active' : '')}>Trackers</NavLink></>}
+          : null}
         <div className="signed">Signed in as<br /><b>{name}</b></div>
       </nav>
       <div className="main" style={{ flex: 1, minWidth: 0 }}>
