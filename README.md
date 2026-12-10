@@ -249,3 +249,12 @@ The admin menu has a **Structure** page. Each district sits under one Apostle Ar
 ## Correcting someone from the sign-ups section now corrects People too (run `38_signup_edit_updates_person.sql` after 37)
 
 Editing a sign-up used to change only the sign-up entry, so the person in People kept the old area (or district, title, voice part, phone, name) and the Structure page flagged them again. Now every field the edit actually changed is also changed on the linked person; fields you did not touch are left alone. Past attendance and other sign-up lists keep what they were saved with, and the audit log notes that the person was updated. People who were edited before this update and are still out of step appear under "People who say something different from the tree" on the Structure page, with an Update button.
+
+## Full backup (SQL 39)
+
+Run `supabase/sql/39_full_backup.sql` after 38. The free Supabase plan makes no automatic backups, so Exports has an admin-only **Backup** section.
+
+- **Back up now** reads every table through `backup_table(name)` (admin only, a fixed list of tables) and builds one zip on the admin's own device: `backup.xlsx` (readable), `csv/` (one file per table, with real ids), `data.json` (everything) and `manifest.json` (restore order).
+- Accounts hold name, email, role and access only. The audit log, sign-up list secrets, rate-limit data and offline queues are not included.
+- Each backup is recorded in `backup_log` and in the audit log. The admin dashboard shows a warning when there is no backup or the last one is 7 or more days old.
+- Restore by importing the CSV files in the order given in `manifest.json`. Sign-in accounts live in Supabase Auth and are invited again from the Accounts page.

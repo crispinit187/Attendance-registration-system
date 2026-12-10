@@ -285,6 +285,9 @@ export const api = {
   /** days: the days to look at (null or empty = all); areaIds and areaUnset pick areas (none = every area). */
   signupAnalytics: (list: string, days: string[] | null, areaIds: string[] = [], areaUnset = false) =>
     rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_days: days?.length ? days : null, p_areas: areaIds.length ? areaIds : null, p_area_unset: areaUnset }),
+  backupTable: (name: string) => rpc<Record<string, unknown>[]>('backup_table', { p_name: name }),
+  logBackup: (rows: number, tables: number, details: Record<string, unknown> = {}) => rpc<{ id: string; made_at: string }>('log_backup', { p_rows: rows, p_tables: tables, p_details: details }),
+  lastBackup: () => rpc<{ made_at: string; by: string | null; rows: number; tables: number } | null>('last_backup'),
   logPeopleExport: (format: string, details: Record<string, unknown> = {}) => rpc('log_people_export', { p_format: format, p_details: details }),
   signupGrid: (list: string) => rpc<SignupGrid>('signup_grid', { p_list: list }),
   signupDayAdd: (list: string, day: string) => rpc<string>('signup_day_add', { p_list: list, p_day: day }),

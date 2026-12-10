@@ -11,6 +11,7 @@ import { EventExportPanel, ExportPanel } from '../../components/ExportPanel';
 import { SignupExport } from '../signups/SignupDetail';
 import { GridExport, useSignupGrid } from '../signups/MultiDayTab';
 import { useIsAdmin } from '../signups/common';
+import { BackupPanel } from './BackupPanel';
 
 /** One place for every download: attendance, sign-up lists and (for admins) People. Each has an Area filter and is recorded in the audit log. */
 export function Exports() {
@@ -24,6 +25,7 @@ export function Exports() {
       <AttendanceSection />
       <SignupSection />
       {isAdmin && <PeopleSection />}
+      {isAdmin && <Section title="Backup" note="Everything in the system in one file, for safekeeping."><BackupPanel /></Section>}
     </div>
   );
 }

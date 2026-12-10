@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import type { AdminDash } from '../../lib/types';
 import { Alert, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { LateMarks } from '../../components/LateMarks';
+import { BACKUP_STALE_DAYS, backupAgeDays } from './BackupPanel';
 import { Bars, Count, Curve, QrDownloadButton, Spark, greeting, initials, rise, shortLabel, useGrown } from '../../components/dash';
 
 export function AdminDashboard() {
@@ -19,6 +20,7 @@ export function AdminDashboard() {
   const [showLate, setShowLate] = useState(false);
   const q = useQuery({ queryKey: ['admin-dashboard', eventId], queryFn: () => api.adminDashboard(eventId), refetchInterval: 15_000, placeholderData: (prev) => prev });
   const d: AdminDash | undefined = q.data;
+  const backup = useQuery({ queryKey: ['last-backup'], queryFn: api.lastBackup, retry: false, staleTime: 60_000 });
   const grown = useGrown();
   const reload = () => { void qc.invalidateQueries({ queryKey: ['admin-dashboard'] }); void qc.invalidateQueries({ queryKey: ['lists'] }); void qc.invalidateQueries({ queryKey: ['open-lists'] }); void qc.invalidateQueries({ queryKey: ['audit'] }); };
 
@@ -52,6 +54,12 @@ export function AdminDashboard() {
         </div>
         <Link to={ev ? `/admin/lists?new=${ev}` : '/admin/lists'} className="btn primary" style={{ borderRadius: 12 }}><Icon name="plus" size={16} />Create list</Link>
       </div>
+
+      {backup.isSuccess && (backup.data === null || backupAgeDays(backup.data.made_at) >= BACKUP_STALE_DAYS) && (
+        <Alert kind="warn">
+          {backup.data === null ? 'No backup has been made yet.' : `The last backup was ${backupAgeDays(backup.data.made_at)} days ago.`} The free Supabase plan keeps no backups for you. <Link to="/admin/exports">Make one now</Link>
+        </Alert>
+      )}
 
       <section className="dash-quick dash-rise" style={rise(1)} aria-label="Quick actions">
         <Link to={ev ? `/admin/lists?new=${ev}` : '/admin/lists'} className="dash-q"><b><Icon name="plus" size={18} /></b>New attendance list</Link>
