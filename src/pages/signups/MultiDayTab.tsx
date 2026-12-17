@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg, fmtDay, fmtTime } from '../../lib/format';
+import { dayStarted } from '../../lib/signupDays';
 import type { PickKey, ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDetailInfo, SignupGrid, SignupGridRow } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { formatContactInput, contactOk } from '../../lib/format';
@@ -56,9 +57,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
     if (!g) return null;
     const subset = glance.length > 0;
     // A day that has not started (a later date, not open, nobody marked) is left out of the average and of "came every day".
-    const t = new Date();
-    const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-    const started = sel.filter((d) => d.day <= today || d.is_open || d.present > 0 || d.pending > 0);
+    const started = sel.filter((d) => dayStarted(d));
     const notStarted = sel.filter((d) => !started.includes(d));
     const days = started.length;
     const here = (r: SignupGridRow) => sel.some((d) => r.marks[d.id]);

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg, fmtDay } from '../../lib/format';
-import { pct } from '../../lib/trackerStats';
+import { pct2 } from '../../lib/trackerStats';
 import { SOURCE_LABEL, signupFigures, signupHeadline, type Counted, type SignupAnalytics } from '../../lib/signupAnalytics';
 import type { SignupDay, SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading } from '../../components/ui';
@@ -12,6 +12,7 @@ import { useLookups } from '../../lib/auth';
 import { areaIds, areaPass } from '../../lib/areaFilter';
 import { titleOf, valueOf, type EntryLike, type FilterKey } from '../../lib/entryFilter';
 import { matchesAll } from '../../lib/search';
+import { dayStarted } from '../../lib/signupDays';
 import { useSignupGrid } from './MultiDayTab';
 
 type Row = EntryLike & { id: string; full_name: string; marks?: Record<string, string> };
@@ -32,7 +33,7 @@ function Breakdown({ label, rows, total, onOpen }: { label: string; rows: Counte
           {rows.map((r) => (
             <tr key={r.name}>
               <td className="wrapcell">{onOpen ? <button type="button" className="dtl-link" onClick={() => onOpen(r.name)} title="See the people in this row">{r.name}</button> : r.name}</td>
-              <td style={{ textAlign: 'right' }}>{r.n}</td><td style={{ textAlign: 'right' }}>{pct(r.n, total)}%</td>
+              <td style={{ textAlign: 'right' }}>{r.n}</td><td style={{ textAlign: 'right' }}>{pct2(r.n, total)}%</td>
             </tr>
           ))}
         </tbody>
@@ -68,6 +69,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
       : (entries.data ?? []).filter((e) => !e.removed) as Row[];
     return src.filter((r) => areaPass(r.area, areas)).sort((a, b) => a.full_name.localeCompare(b.full_name));
   }, [multi, grid.data, entries.data, days, areas]);
+  const started = useMemo(() => sel.filter((d) => dayStarted(d)), [sel]);
   const came = (r: Row) => (r.marks ? sel.filter((d) => r.marks![d.id]) : []);
 
   const shown = rows.filter((r) => (!focus || valueOf(r, focus.key, tnames) === (focus.name === 'Not set' ? '' : focus.name))
@@ -117,7 +119,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
             <div className="dtl">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Name</th><th>District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
-                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell">{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {sel.length}</td></tr>)}</tbody>
+                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell">{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {started.length}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -141,7 +143,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
                       <tr key={r.id}>
                         <td>{i + 1}</td><td>{r.full_name}</td><td>{titleOf(r, tnames)}</td><td>{r.area ?? ''}</td><td>{r.district ?? ''}</td><td>{r.voice_part ?? ''}</td>
                         {phones && <td>{r.contact ?? ''}</td>}
-                        {multi && <><td>{c.length} of {sel.length}</td><td>{c.map((d) => fmtDay(d.day)).join(', ')}</td></>}
+                        {multi && <><td>{c.length} of {started.length}</td><td>{c.map((d) => fmtDay(d.day)).join(', ')}</td></>}
                       </tr>
                     );
                   })}

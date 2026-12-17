@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg, fmtDay } from '../../lib/format';
-import { pct, hourLabel } from '../../lib/trackerStats';
+import { pct2, hourLabel } from '../../lib/trackerStats';
 import { SOURCE_LABEL, exportSignupAnalytics, signupFigures, signupHeadline, type Counted, type SignupAnalytics } from '../../lib/signupAnalytics';
 import type { SignupDay, SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading } from '../../components/ui';
@@ -24,7 +24,7 @@ function Bar({ label, n, max, total, cls, onOpen }: { label: string; n: number; 
         {onOpen
           ? <button type="button" className="btn small ghost" style={{ padding: '0 6px', minHeight: 0, textDecoration: 'underline' }} onClick={onOpen} title="See who left this empty">{label}</button>
           : <span>{label}</span>}
-        <span>{n} · {pct(n, total)}%</span>
+        <span>{n} · {pct2(n, total)}%</span>
       </div>
       <div className="track"><div className={`fill ${cls}`} style={{ width: `${Math.max(n > 0 ? 2 : 0, (n / Math.max(1, max)) * 100)}%` }} /></div>
     </div>
@@ -63,7 +63,7 @@ function Donut({ parts }: { parts: { label: string; n: number }[] }) {
         <text x="70" y="86" textAnchor="middle" fontSize="10" fill="var(--muted)">people</text>
       </svg>
       <div className="stack" style={{ gap: 6 }}>
-        {parts.map((p, i) => <span key={p.label} className="small"><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, marginRight: 8, background: TONE_VAR[i % TONE_VAR.length] }} />{p.label}: <b>{p.n}</b> ({pct(p.n, total)}%)</span>)}
+        {parts.map((p, i) => <span key={p.label} className="small"><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, marginRight: 8, background: TONE_VAR[i % TONE_VAR.length] }} />{p.label}: <b>{p.n}</b> ({pct2(p.n, total)}%)</span>)}
       </div>
     </div>
   );

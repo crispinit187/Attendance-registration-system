@@ -101,7 +101,7 @@ export class ReportDoc {
       this.text(label, M, this.y, 'helvetica', 'normal', 9, INK);
       this.fill(BLUE); doc.rect(bx, this.y - 6, Math.max(1, bw * Math.min(1, r.value / mx)), 5.5, 'F');
       if (r.text) this.text(r.text, R, this.y, 'helvetica', 'bold', 9, INK, 'right');
-      else { this.text(String(r.value), R, this.y, 'helvetica', 'bold', 9, INK, 'right'); if (o.total) this.text(`${Math.round((100 * r.value) / o.total)}%`, R - 24, this.y, 'helvetica', 'normal', 9, GREY, 'right'); }
+      else { this.text(String(r.value), R, this.y, 'helvetica', 'bold', 9, INK, 'right'); if (o.total) this.text(`${(Math.round((10000 * r.value) / o.total) / 100).toFixed(2)}%`, R - 24, this.y, 'helvetica', 'normal', 9, GREY, 'right'); }
       this.y += 19;
     }
     this.y += 10;
@@ -137,7 +137,7 @@ export class ReportDoc {
     items.forEach((p, i) => {
       this.fill(SEGMENTS[i % SEGMENTS.length]!); doc.rect(x, this.y + 20, 8, 8, 'F');
       const lead = `${p.label}: `; this.text(lead, x + 13, this.y + 27, 'helvetica', 'normal', 8.5, INK);
-      this.text(`${p.value} (${Math.round((100 * p.value) / total)}%)`, x + 13 + doc.getTextWidth(lead), this.y + 27, 'helvetica', 'bold', 8.5, INK); x += cw;
+      this.text(`${p.value} (${(Math.round((10000 * p.value) / total) / 100).toFixed(2)}%)`, x + 13 + doc.getTextWidth(lead), this.y + 27, 'helvetica', 'bold', 8.5, INK); x += cw;
     });
     this.y += 56;
   }

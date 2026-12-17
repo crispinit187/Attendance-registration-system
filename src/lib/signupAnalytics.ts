@@ -2,7 +2,7 @@
 import { fmtDateTime, fmtDay, safeName } from './format';
 import { newReport, type Fig, type ReportDoc } from './pdfDoc';
 import { saveBook, summarySheet, type Sheet } from './book';
-import { hourLabel, pct } from './trackerStats';
+import { hourLabel, pct2 } from './trackerStats';
 
 export interface Counted { name: string; n: number }
 export interface SignupAnalytics {
@@ -28,7 +28,7 @@ export function signupHeadline(a: SignupAnalytics): string {
   const when = a.multi_day ? (a.day ? `on ${fmtDay(a.day, true)}` : picked > 1 ? `on ${picked} chosen days` : `across ${a.day_count} ${a.day_count === 1 ? 'day' : 'days'}`) : '';
   const d = real(a.districts)[0], v = real(a.voices)[0];
   const bits = [`${people(a.total)} ${a.multi_day ? (a.day ? 'were present' : 'came') : 'signed up'} ${when}`.replace(/\s+/g, ' ').trim() + ` (${a.title}).`];
-  if (d) bits.push(`${d.name} led with ${d.n}, ${pct(d.n, a.total)}%.`);
+  if (d) bits.push(`${d.name} led with ${d.n}, ${pct2(d.n, a.total)}%.`);
   if (v) bits.push(`${v.name} was the largest voice part.`);
   if (a.multi_day && a.day && a.returning?.new_today != null) bits.push(`${a.returning.new_today} were new and ${a.returning.returning_today ?? 0} had come before.`);
   if (a.pending) bits.push(`${people(a.pending)} still waiting for review.`);
@@ -39,13 +39,13 @@ export function signupFigures(a: SignupAnalytics): [string, string][] {
   const busiest = [...a.days].sort((x, y) => y.present - x.present)[0];
   const f: [string, string][] = [['People', String(a.total)]];
   f.push(a.multi_day ? ['Days', String(a.day_dates?.length ?? a.day_count)] : ['Busiest day', busiest ? `${fmtDay(busiest.day)} · ${busiest.present}` : '-']);
-  f.push(['Districts', String(real(a.districts).length)], ['Left a phone number', `${pct(a.with_phone, a.total)}%`]);
+  f.push(['Districts', String(real(a.districts).length)], ['Left a phone number', `${pct2(a.with_phone, a.total)}%`]);
   if (a.multi_day && a.returning) f.push(a.day ? ['New today', String(a.returning.new_today ?? 0)] : ['Came every day', String(a.returning.every)]);
   f.push(a.multi_day ? ['Waiting for review', String(a.pending)] : ['Possible duplicates', String(a.forced)]);
   return f;
 }
 
-const rows = (list: Counted[], total: number) => list.map((r) => [r.name, r.n, `${pct(r.n, total)}%`]);
+const rows = (list: Counted[], total: number) => list.map((r) => [r.name, r.n, `${pct2(r.n, total)}%`]);
 
 export const scopeOf = (a: SignupAnalytics) => {
   const n = a.day_dates?.length ?? 0;
@@ -57,7 +57,7 @@ export const scopeOf = (a: SignupAnalytics) => {
 export function reportFigures(a: SignupAnalytics): Fig[] {
   const busiest = [...a.days].sort((x, y) => y.present - x.present)[0];
   const f: Fig[] = [{ value: String(a.total), label: 'People' }, { value: String(a.multi_day ? (a.day_dates?.length ?? a.day_count) : a.days.length), label: a.multi_day ? 'Days' : 'Dates' },
-    { value: String(real(a.districts).length), label: 'Districts' }, { value: `${pct(a.with_phone, a.total)}%`, label: 'Left a phone number' }];
+    { value: String(real(a.districts).length), label: 'Districts' }, { value: `${pct2(a.with_phone, a.total)}%`, label: 'Left a phone number' }];
   if (busiest) f.push({ value: String(busiest.present), label: `Busiest day (${fmtDay(busiest.day)})` });
   if (a.multi_day && a.returning) {
     f.push(a.day ? { value: String(a.returning.new_today ?? 0), label: 'New on this day' } : { value: String(a.returning.every), label: 'Came every day' });
@@ -106,7 +106,7 @@ export async function analyticsReport(a: SignupAnalytics, o: { landscape?: boole
   const t = (title: string, head: string[], body: (string | number)[][]) => d.table({ title, head, rows: body, right: head.slice(1).map((_, i) => i + 1) });
   t('By district', ['District', 'People', 'Share'], rows(a.districts, a.total)); t('By area', ['Area', 'People', 'Share'], rows(a.areas, a.total));
   t('By voice part', ['Voice part', 'People', 'Share'], rows(a.voices, a.total)); t('By title', ['Title', 'People', 'Share'], rows(a.titles, a.total));
-  t('How people signed up', ['How', 'People', 'Share'], Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct(n ?? 0, a.total)}%`]));
+  t('How people signed up', ['How', 'People', 'Share'], Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct2(n ?? 0, a.total)}%`]));
   t(a.multi_day ? 'By day' : 'By date', ['Day', 'People'], a.days.map((x) => [fmtDay(x.day, true), x.present]));
   d.section('Notes on the data'); d.notes(notesFor(a));
   return d;
@@ -118,7 +118,7 @@ export function analyticsSheets(a: SignupAnalytics): Sheet[] {
   const one = (name: string, label: string, list: Counted[]): Sheet => ({ name, head: [label, 'People', 'Share'], rows: rows(list, a.total), widths: [30, 10, 10] });
   return [
     one('District', 'District', a.districts), one('Area', 'Area', a.areas), one('Voice part', 'Voice part', a.voices), one('Title', 'Title', a.titles),
-    { name: 'How they signed up', head: ['How', 'People', 'Share'], rows: Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct(n ?? 0, a.total)}%`]), widths: [30, 10, 10] },
+    { name: 'How they signed up', head: ['How', 'People', 'Share'], rows: Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct2(n ?? 0, a.total)}%`]), widths: [30, 10, 10] },
     { name: a.multi_day ? 'By day' : 'By date', head: ['Day', 'People'], rows: a.days.map((d) => [fmtDay(d.day, true), d.present]), widths: [30, 10] },
     { name: 'By hour', head: ['Hour (Lusaka time)', 'People'], rows: a.hours.map((h) => [hourLabel(h.hour), h.n]), widths: [24, 10] },
     ...(r ? [{ name: 'How often', head: ['Group', 'People'], rows: [['Came once', r.once], ['Came on some days', r.several], ['Came every day', r.every]] as (string | number)[][], widths: [30, 10] }] : []),
@@ -126,7 +126,7 @@ export function analyticsSheets(a: SignupAnalytics): Sheet[] {
 }
 export function analyticsSummaryRows(a: SignupAnalytics): [string, string | number][] {
   return [['Sign-up list', a.title], ['Showing', scopeOf(a)], ['People', a.total], ['Waiting for review', a.pending],
-    ['Left a phone number', `${a.with_phone} (${pct(a.with_phone, a.total)}%)`], ['Matched to an earlier day', a.matched],
+    ['Left a phone number', `${a.with_phone} (${pct2(a.with_phone, a.total)}%)`], ['Matched to an earlier day', a.matched],
     ...(a.multi_day ? [] : [['Possible duplicates kept', a.forced] as [string, number]]),
     ['Exported', fmtDateTime(new Date().toISOString())], ['Summary', signupHeadline(a)]];
 }

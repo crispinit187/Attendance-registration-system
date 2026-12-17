@@ -7,6 +7,8 @@ export const basisOf = (lists: { expected: number | null }[]): 'expected' | 'reg
   return n === 0 ? 'registered' : n === lists.length ? 'expected' : 'expected or registered';
 };
 export const COLORS = ['c1', 'c2', 'c3', 'c4'];
+/** A share with two decimals, so one person in a large list is never shown as 0%. */
+export const pct2 = (n: number, d: number) => (d > 0 ? (Math.round((n / d) * 10000) / 100).toFixed(2) : '0.00');
 export const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
 export const fmtD = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
