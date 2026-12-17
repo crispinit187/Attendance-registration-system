@@ -258,3 +258,7 @@ Run `supabase/sql/39_full_backup.sql` after 38. The free Supabase plan makes no 
 - Accounts hold name, email, role and access only. The audit log, sign-up list secrets, rate-limit data and offline queues are not included.
 - Each backup is recorded in `backup_log` and in the audit log. The admin dashboard shows a warning when there is no backup or the last one is 7 or more days old.
 - Restore by importing the CSV files in the order given in `manifest.json`. Sign-in accounts live in Supabase Auth and are invited again from the Accounts page.
+
+## Sign-up Details tab
+
+A **Details** tab sits after Analytics and before QR and settings (for staff who manage the list). It shows what an export holds, inside the system: the district, area, voice part and title tables with counts and shares, how people signed up, the numbers by day or date, the most regular attenders (multi-day lists) and the full searchable names list. It follows the same day and area pickers as Analytics. Tapping a district, area or voice part row lists its people. Phone numbers are hidden until "Show phone numbers" is ticked. Downloads stay under Exports.
