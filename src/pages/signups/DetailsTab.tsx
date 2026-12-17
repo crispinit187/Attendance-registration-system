@@ -31,7 +31,7 @@ function Breakdown({ label, rows, total, onOpen }: { label: string; rows: Counte
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
-              <td>{onOpen ? <button type="button" className="dtl-link" onClick={() => onOpen(r.name)} title="See the people in this row">{r.name}</button> : r.name}</td>
+              <td className="wrapcell">{onOpen ? <button type="button" className="dtl-link" onClick={() => onOpen(r.name)} title="See the people in this row">{r.name}</button> : r.name}</td>
               <td style={{ textAlign: 'right' }}>{r.n}</td><td style={{ textAlign: 'right' }}>{pct(r.n, total)}%</td>
             </tr>
           ))}
@@ -117,7 +117,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
             <div className="dtl">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Name</th><th>District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
-                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {sel.length}</td></tr>)}</tbody>
+                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell">{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {sel.length}</td></tr>)}</tbody>
               </table>
             </div>
           )}
