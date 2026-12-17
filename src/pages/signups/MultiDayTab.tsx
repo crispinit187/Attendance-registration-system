@@ -55,12 +55,17 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
   const stats = useMemo(() => {
     if (!g) return null;
     const subset = glance.length > 0;
-    const days = sel.length;
+    // A day that has not started (a later date, not open, nobody marked) is left out of the average and of "came every day".
+    const t = new Date();
+    const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    const started = sel.filter((d) => d.day <= today || d.is_open || d.present > 0 || d.pending > 0);
+    const notStarted = sel.filter((d) => !started.includes(d));
+    const days = started.length;
     const here = (r: SignupGridRow) => sel.some((d) => r.marks[d.id]);
-    const total = sel.reduce((n, d) => n + d.present, 0);
-    const every = days > 0 ? confirmed.filter((r) => sel.every((d) => r.marks[d.id])).length : 0;
+    const total = started.reduce((n, d) => n + d.present, 0);
+    const every = days > 0 ? confirmed.filter((r) => started.every((d) => r.marks[d.id])).length : 0;
     return {
-      people: subset ? confirmed.filter(here).length : confirmed.length, days, avg: days ? Math.round((total / days) * 10) / 10 : 0, every,
+      people: subset ? confirmed.filter(here).length : confirmed.length, days, notStarted, avg: days ? Math.round((total / days) * 10) / 10 : 0, every,
       waiting: subset ? g.rows.filter((r) => r.status === 'pending' && here(r)).length : g.rows.length - confirmed.length,
     };
   }, [g, confirmed, sel, glance]);
@@ -120,6 +125,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
             <div className="stat"><b>{stats.every}</b><span>{glance.length ? 'came on every chosen day' : 'came every day'}</span></div>
             <div className="stat"><b>{stats.waiting}</b><span>waiting for review</span></div>
           </div>
+          {stats.notStarted.length > 0 && <p className="muted small" style={{ margin: 0 }}>{stats.notStarted.map((d) => fmtDay(d.day)).join(', ')} {stats.notStarted.length === 1 ? 'has' : 'have'} not started yet, so {stats.notStarted.length === 1 ? 'it is' : 'they are'} left out of the average and “came every day”.</p>}
           <div className="mdbars">
             {sel.map((d) => (
               <div className="mdbar" key={d.id}>
