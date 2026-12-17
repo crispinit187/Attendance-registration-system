@@ -25,13 +25,13 @@ const Block = ({ title, note, children, id }: { title: string; note?: string; ch
 function Breakdown({ label, rows, total, onOpen }: { label: string; rows: Counted[]; total: number; onOpen?: (name: string) => void }) {
   if (!rows.length) return <p className="muted small" style={{ margin: 0 }}>No data yet.</p>;
   return (
-    <div className="table-wrap" style={{ maxHeight: 320, overflowY: 'auto' }}>
+    <div className="dtl">
       <table className="tbl">
         <thead><tr><th>{label}</th><th style={{ textAlign: 'right' }}>People</th><th style={{ textAlign: 'right' }}>Share</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
-              <td>{onOpen ? <button type="button" className="btn small ghost" style={{ padding: '0 6px', minHeight: 0, textDecoration: 'underline' }} onClick={() => onOpen(r.name)} title="See the people in this row">{r.name}</button> : r.name}</td>
+              <td>{onOpen ? <button type="button" className="dtl-link" onClick={() => onOpen(r.name)} title="See the people in this row">{r.name}</button> : r.name}</td>
               <td style={{ textAlign: 'right' }}>{r.n}</td><td style={{ textAlign: 'right' }}>{pct(r.n, total)}%</td>
             </tr>
           ))}
@@ -100,7 +100,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
       <p className="headline" style={{ margin: 0 }}>{signupHeadline(a)}</p>
       <div className="statrow">{figs.map(([label, value]) => <div className="stat" key={label}><b>{value}</b><span>{label}</span></div>)}</div>
 
-      <div className="grid c2">
+      <div className="dtl-grid">
         <Block title="By district" note="Tap a district to see its people."><Breakdown label="District" rows={a.districts} total={a.total} onOpen={open('district')} /></Block>
         <Block title="By area" note="Tap an area to see its people."><Breakdown label="Area" rows={a.areas} total={a.total} onOpen={open('area')} /></Block>
         <Block title="By voice part" note="Tap a voice part to see its people."><Breakdown label="Voice part" rows={a.voices} total={a.total} onOpen={open('voice')} /></Block>
@@ -114,7 +114,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
       {multi && (
         <Block title="Most regular attenders" note={`Ranked by the days they came${days.length ? ' among the chosen days' : ''}. The first 15 are shown.`}>
           {!regular.length ? <p className="muted small" style={{ margin: 0 }}>No data yet.</p> : (
-            <div className="table-wrap">
+            <div className="dtl">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Name</th><th>District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
                 <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {sel.length}</td></tr>)}</tbody>
