@@ -44,5 +44,11 @@ export const joinApi = {
     if (error) return [];
     return (data ?? []) as { id: string; name: string }[];
   },
+  /** The districts a visitor may choose from, each with its Apostle Area. */
+  districtOptions: async (code: string): Promise<{ id: string; name: string; area_id: string; area: string }[]> => {
+    const { data, error } = await joinClient.rpc('signup_district_options', { p_code: code });
+    if (error) throw error;
+    return (data ?? []) as { id: string; name: string; area_id: string; area: string }[];
+  },
   hasSession: async () => Boolean((await joinClient.auth.getSession()).data.session),
 };

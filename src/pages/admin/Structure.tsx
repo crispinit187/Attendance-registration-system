@@ -7,6 +7,7 @@ import { useLookups } from '../../lib/auth';
 import type { DistrictGroup, StructArea, StructCong, StructDistrict, StructHistory, StructMismatch, StructSuggestion } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Field, Icon, Loading, Modal, useToast } from '../../components/ui';
 import { GroupPeople } from '../../components/GroupPeople';
+import { DistrictImport } from '../../components/DistrictImport';
 
 type Kind = 'district' | 'congregation';
 const UNASSIGNED = '';
@@ -40,6 +41,7 @@ export function Structure() {
   const [areaList, setAreaList] = useState<StructArea | null>(null);
   const [align, setAlign] = useState<StructMismatch | null>(null);
   const [undo, setUndo] = useState<StructHistory | null>(null);
+  const [importing, setImporting] = useState(false);
   const [gone, setGone] = useState<Set<string>>(new Set());
 
   const reload = () => {
@@ -114,8 +116,13 @@ export function Structure() {
         </div>
       )}
 
+      {(t?.unassigned_districts.length ?? 0) > 0 && (
+        <Alert kind="warn">{t!.unassigned_districts.length} district{t!.unassigned_districts.length === 1 ? ' has' : 's have'} no area yet, so {t!.unassigned_districts.length === 1 ? 'it is' : 'they are'} missing from the sign-up form’s district list. Place {t!.unassigned_districts.length === 1 ? 'it' : 'them'} under an area, or remove {t!.unassigned_districts.length === 1 ? 'it' : 'them'} if empty.</Alert>
+      )}
+
       <div className="row">
         <input className="input grow" placeholder="Search areas, districts, congregations, or the people in them…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button className="btn small" onClick={() => setImporting(true)}>Import districts</button>
         <button className="btn small ghost" onClick={() => setOpen(new Set(everyId()))}>Expand all</button>
         <button className="btn small ghost" onClick={() => setOpen(new Set())}>Collapse all</button>
       </div>
@@ -186,6 +193,8 @@ export function Structure() {
           ))}
         </div>
       )}
+
+      {importing && <DistrictImport onClose={() => setImporting(false)} onDone={reload} />}
 
       {listFor && (
         <GroupPeople kind={listFor.kind} group={{ id: listFor.id, name: listFor.name, people: listFor.people, variants: [] }}

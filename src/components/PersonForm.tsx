@@ -5,6 +5,8 @@ import type { ProfileInput } from '../lib/types';
 import { Alert, Field, Loading } from './ui';
 import { DistrictInput } from './DistrictInput';
 import { Combo } from './Combobox';
+import { AreaLocked, DistrictPicker, useDistricts } from './DistrictPicker';
+import { api } from '../lib/api';
 import { scrollToFirstError, without, type FieldErrors } from '../lib/formErrors';
 
 export const emptyProfile: ProfileInput = {
@@ -27,6 +29,11 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
   const [err, setErr] = useState('');
   const [errs, setErrs] = useState<FieldErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
+  // Districts come from the structure, each with its area. If the list cannot be loaded, the form falls back to typing as before.
+  const dl = useDistricts(['district-options'], () => api.districtOptions(), !nameOnly);
+  const opts = areaIds?.length ? dl.options.filter((o) => areaIds.includes(o.area_id)) : dl.options;
+  const chosen = opts.find((o) => o.name.toLowerCase() === v.district.trim().toLowerCase()) ?? null;
+  const legacy = dl.ready && v.district.trim() !== '' && !chosen;   // a district on record that is not in the list (it has no area yet)
   if (!ready) return <Loading />;
   // the red mark of a field fades as soon as it is fixed
   const KEY: Partial<Record<keyof ProfileInput, string>> = { title_id: 'title', title_specify: 'specify', full_name: 'name', area_id: 'area', voice_part_id: 'voice', district: 'district', contact: 'contact' };
@@ -46,9 +53,12 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
     if (!nameOnly && !relaxed) {
       if (!staff && !v.title_id) bad.title = 'Choose a title';
       if (title?.needs_specify && !v.title_specify.trim()) bad.specify = `Say which ${title.name.toLowerCase()} (for example the office or role)`;
-      if (!v.area_id) bad.area = 'Choose an area';
       if (!v.voice_part_id) bad.voice = 'Choose a voice part';
-      if (v.district.trim().length < 2) bad.district = 'Enter the district';
+      if (dl.ready && !legacy) { if (!chosen) bad.district = 'Search for the district and select it from the list.'; }
+      else {
+        if (!v.area_id) bad.area = 'Choose an area';
+        if (v.district.trim().length < 2) bad.district = 'Enter the district';
+      }
       if (!contactOk(v.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
     }
     setErrs(bad);
@@ -77,6 +87,31 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
       </Field>
       {!nameOnly && (
         <>
+          {dl.ready ? (
+            <>
+              <Field label="District" error={errs.district}>
+                <div className="stack" style={{ gap: 8 }}>
+                  <div className="note-info">Search for the district and select it from the list.</div>
+                  <DistrictPicker options={opts} value={chosen?.id ?? null} legacy={legacy ? v.district : undefined}
+                    onPick={(o) => setV((p) => ({ ...p, district: o?.name ?? '', area_id: o?.area_id ?? null }))} />
+                  {legacy && <span className="hint">This district is not in the list yet, so its area is not set. Choose the area below, or pick a district from the list.</span>}
+                </div>
+              </Field>
+              <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                <div className="grow"><Field label="Area" error={errs.area}>
+                  {legacy ? (
+                    <Combo ariaLabel="Area" placeholder="Type or choose an area" value={v.area_id} onChange={(id) => set('area_id', id)}
+                      options={areas.filter((a) => (a.active && (!areaIds?.length || areaIds.includes(a.id))) || a.id === v.area_id).map((a) => ({ id: a.id, label: a.name }))} />
+                  ) : <AreaLocked name={chosen?.area ?? null} />}
+                </Field></div>
+                <div className="grow"><Field label="Voice part" error={errs.voice}>
+              <Combo ariaLabel="Voice part" placeholder="Type or choose a voice" value={v.voice_part_id} onChange={(id) => set('voice_part_id', id)}
+                options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
+            </Field></div>
+              </div>
+            </>
+          ) : (
+            <>
           <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
             <div className="grow"><Field label="Area" error={errs.area}>
               <Combo ariaLabel="Area" placeholder="Type or choose an area" value={v.area_id} onChange={(id) => set('area_id', id)}
@@ -87,9 +122,11 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
                 options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
             </Field></div>
           </div>
-          <Field label="District" error={errs.district}>
-            <DistrictInput value={v.district} onChange={(d) => set('district', d)} compact={compact} />
-          </Field>
+              <Field label="District" error={errs.district}>
+                <DistrictInput value={v.district} onChange={(d) => set('district', d)} compact={compact} />
+              </Field>
+            </>
+          )}
           {staff && (
             <Field label="Congregation (optional)">
               <DistrictInput kind="congregation" value={v.congregation ?? ''} onChange={(d) => set('congregation', d)} compact />

@@ -658,3 +658,11 @@ select, .input { max-width: 100%; }
 .dtl .tbl .wrapcell { white-space: normal; overflow-wrap: break-word; width: 100%; }
 .dtl-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); cursor: pointer; transition: color var(--ease, .2s); }
 .dtl-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
+
+/* District picker: groups in the list, and the locked area */
+.combo-grp { position: sticky; top: 0; z-index: 1; padding: 8px 12px 4px; font-size: 12px; color: var(--muted); background: var(--surface, var(--bg)); }
+.combo-sub { display: block; font-size: 12px; color: var(--muted); }
+.area-locked { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); color: var(--muted); font-size: 15px; transition: color .3s ease, background-color .3s ease, border-color .3s ease; }
+.area-locked.on { color: var(--text); border-color: var(--border); }
+.area-locked svg { flex: none; }
+.note-info { padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font-size: 13px; line-height: 1.45; }

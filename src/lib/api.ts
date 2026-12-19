@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import type { SignupAnalytics } from './signupAnalytics';
-import type { StructHistory, StructMismatch, StructSuggestion, StructureLinks, StructureTree } from './types';
+import type { DistrictOptionRow, ImportBatch, ImportDecision, ImportPreviewRow, StructHistory, StructMismatch, StructSuggestion, StructureLinks, StructureTree } from './types';
 
 /** What a group of spellings stands for: a district, a congregation, or a written title. */
 export type GroupKind = 'district' | 'congregation' | 'title';
@@ -61,6 +61,12 @@ export const api = {
   myPerson: async (pid: string) => (await supabase.from('people').select('*').eq('id', pid).maybeSingle()).data as Person | null,
   saveMyProfile: (p: ProfileInput) => rpc('save_my_profile', profileArgs(p)),
   clearMustSetPassword: () => rpc('clear_must_set_password'),
+  districtOptions: () => rpc<DistrictOptionRow[]>('district_options'),
+  districtImportPreview: (rows: { area: string; district: string }[]) => rpc<ImportPreviewRow[]>('district_import_preview', { p_rows: rows }),
+  districtImportApply: (rows: ImportDecision[]) => rpc<{ batch: string; created: number; assigned: number; spellings: number; skipped: number }>('district_import_apply', { p_rows: rows }),
+  districtImportHistory: () => rpc<ImportBatch[]>('district_import_history'),
+  districtImportUndo: (id: string) => rpc<{ removed: number; kept: number; areas_taken_back: number }>('district_import_undo', { p_batch: id }),
+  districtDeleteEmpty: (id: string) => rpc<void>('district_delete_empty', { p_id: id }),
   suggestDistricts: (q: string) => rpc<{ id: string; name: string }[]>('suggest_districts', { p_q: q }),
   myHistory: () => rpc<HistoryRow[]>('my_history'),
 

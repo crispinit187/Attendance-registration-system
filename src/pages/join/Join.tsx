@@ -8,6 +8,7 @@ import { Alert, BrandLabel, FieldError, Icon, Loading } from '../../components/u
 import { scrollToFirstError, without, type FieldErrors } from '../../lib/formErrors';
 import { Turnstile, turnstileEnabled } from '../../components/Turnstile';
 import { Combo, SuggestInput } from '../../components/Combobox';
+import { AreaLocked, DistrictPicker, useDistricts } from '../../components/DistrictPicker';
 
 const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '' };
 
@@ -42,6 +43,9 @@ export function Join() {
     refetchInterval: 20_000, retry: false,
   });
   const [f, setF] = useState<JoinForm>(empty);
+  // The district list (each district comes with its area). If it cannot be loaded, the form falls back to typing as before.
+  const dl = useDistricts(['join-districts', code], () => joinApi.districtOptions(ticket.current ?? code), Boolean(info.data?.open));
+  const chosen = dl.options.find((o) => o.name === f.district && o.area_id === f.area_id) ?? null;
   const [token, setToken] = useState<string | null>(null);
   const [reset, setReset] = useState(0);
   const [hasSession, setHasSession] = useState(false);
@@ -65,8 +69,12 @@ export function Join() {
     if (!f.title_id) bad.title = 'Choose your title';
     if (title?.needs_specify && !f.title_specify.trim()) bad.specify = `Say which ${title.name.toLowerCase()} you are (for example Evangelist)`;
     if (f.full_name.trim().length < 2) bad.name = 'Enter your full name';
-    if (!f.area_id) bad.area = 'Choose your area';
-    if (f.district.trim().length < 2) bad.district = 'Enter your district';
+    if (dl.ready) {
+      if (!chosen) bad.district = 'Search for your district and select it from the list.';
+    } else {
+      if (!f.area_id) bad.area = 'Choose your area';
+      if (f.district.trim().length < 2) bad.district = 'Enter your district';
+    }
     if (!f.voice_part_id) bad.voice = 'Choose your voice part';
     if (!contactOk(f.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
     setErrs(bad);
@@ -157,6 +165,17 @@ export function Join() {
                   <FieldError message={errs.name} />
                 </label>
 
+                {dl.ready ? (
+                  <>
+                    <div className={`field ${errs.district ? 'has-error' : ''}`} data-invalid={errs.district ? 'true' : undefined}><span>District</span>
+                      <div className="note-info">Search for your district and select it from the list.</div>
+                      <DistrictPicker options={dl.options} value={chosen?.id ?? null}
+                        onPick={(o) => { setF((x) => ({ ...x, district: o?.name ?? '', area_id: o?.area_id ?? null })); setErrs((e) => without(e, 'district')); }} />
+                      <FieldError message={errs.district} />
+                    </div>
+                    <div className="field"><span>Area</span><AreaLocked name={chosen?.area ?? null} /></div>
+                  </>
+                ) : (
                 <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
                   <label className={`field grow ${errs.area ? 'has-error' : ''}`} data-invalid={errs.area ? 'true' : undefined}><span>Area</span>
                     <Combo ariaLabel="Area" placeholder="Type or choose" value={f.area_id} onChange={(id) => set('area_id', id)}
@@ -169,6 +188,7 @@ export function Join() {
                     <FieldError message={errs.district} />
                   </label>
                 </div>
+                )}
 
                 <div className={`field ${errs.voice ? 'has-error' : ''}`} data-invalid={errs.voice ? 'true' : undefined}>
                   <span>Voice part</span>

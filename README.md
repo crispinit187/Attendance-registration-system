@@ -262,3 +262,11 @@ Run `supabase/sql/39_full_backup.sql` after 38. The free Supabase plan makes no 
 ## Sign-up Details tab
 
 A **Details** tab sits after Analytics and before QR and settings (for staff who manage the list). It shows what an export holds, inside the system: the district, area, voice part and title tables with counts and shares, how people signed up, the numbers by day or date, the most regular attenders (multi-day lists) and the full searchable names list. It follows the same day and area pickers as Analytics. Tapping a district, area or voice part row lists its people. Phone numbers are hidden until "Show phone numbers" is ticked. Downloads stay under Exports.
+
+## District list on sign-up
+
+Sign-up forms (public and staff) choose the **District** from a searchable list taken from the Structure page; the **Apostle Area** fills in from the district and cannot be edited. The server enforces this too: it ignores any area sent with the form, and refuses a district that is not in the list. A district with no area is not offered on the public form until it is placed under an area on the Structure page.
+
+- Run `supabase/sql/40_district_import_and_pick.sql` in Supabase (after 39). Do not re-run older SQL files after it.
+- **Structure → Import districts** loads Area + District lists. It shows what is already there, what is new and what looks like an existing district, before anything is saved. It never renames or moves existing districts, and every import can be undone.
+- If the list cannot be loaded, the forms fall back to typing the district and choosing the area.

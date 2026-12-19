@@ -270,3 +270,13 @@ export type StructHistory =
   | { type: 'move'; id: string; kind: 'district' | 'congregation'; child_name: string; from_name: string | null; to_name: string | null; source: 'manual' | 'suggestion'; at: string; by: string | null; can_undo: boolean }
   | { type: 'align'; id: string; kind: 'district' | 'congregation'; child_name: string; to_name: string; field: 'area' | 'district'; people: number; at: string; by: string | null; can_undo: boolean };
 export interface StructureLinks { districts: Record<string, string>; congregations: Record<string, string> }
+
+/** A district that has an Apostle Area, as offered in the dropdowns. */
+export interface DistrictOptionRow { id: string; name: string; area_id: string; area: string }
+export type ImportStatus = 'same' | 'unassigned' | 'other_area' | 'near' | 'new' | 'duplicate' | 'unknown_area' | 'invalid';
+export interface ImportPreviewRow {
+  i: number; area: string; area_id?: string; district: string; status: ImportStatus;
+  group_id?: string; group_name?: string; group_area?: string | null; score?: number;
+}
+export interface ImportDecision { area: string; district: string; action: 'create' | 'assign' | 'variant'; target?: string }
+export interface ImportBatch { id: string; made_at: string; by: string | null; created: number; assigned: number; spellings: number; undone: boolean }
