@@ -255,7 +255,8 @@ function GrantDialog({ account, onClose, onChanged }: { account: Account; onClos
   const isRegistrar = account.role === 'registrar';
   const isListMgr = account.role === 'list_manager';   // trackers only, always limited to what is selected
   const isManager = account.role === 'manager' || isListMgr;   // always limited to what is selected
-  const hasSignups = (isRegistrar || account.role === 'manager' || isListMgr);
+  const isReviewer = account.role === 'reviewer';   // sign-up lists are always given to a reviewer one by one, to view only
+  const hasSignups = (isRegistrar || isReviewer || account.role === 'manager' || isListMgr);
   const attendance = true;
   const mine = (grants.data ?? []).filter((g) => g.account_id === account.id);
   const name = (g: (typeof mine)[number]) => (g.event_id ? `Whole event: ${events.data?.find((e) => e.id === g.event_id)?.name}`
@@ -281,13 +282,27 @@ function GrantDialog({ account, onClose, onChanged }: { account: Account; onClos
         {!isManager && <div className="stack" style={{ gap: 8 }}>
           <b className="small">What can this {account.role} work with?</b>
           <label className="check"><input type="radio" name="scope" checked={scope === 'all'} disabled={busy} onChange={() => void change('all')} />
-            <span><b>All events, lists and trackers</b><br /><span className="hint">Everything, including future ones{isRegistrar ? ', and every sign-up list' : ''}.</span></span></label>
+            <span><b>All events, lists and trackers</b><br /><span className="hint">Everything, including future ones{isRegistrar ? ', and every sign-up list' : isReviewer ? '. Sign-up lists are always given one by one (view only)' : ''}.</span></span></label>
           <label className="check"><input type="radio" name="scope" checked={scope === 'selected'} disabled={busy} onChange={() => void change('selected')} />
             <span><b>Only what I select</b><br /><span className="hint">Just the events and lists you add below{hasSignups ? ' (sign-up lists too)' : ''}. You can add or remove them at any time.</span></span></label>
         </div>}
 
         {scope === 'all' && !isManager ? (
-          <Alert kind="info">This {account.role} already has access to everything. Switch to “Only what I select” to limit them. The choices you add below are kept.</Alert>
+          <>
+            <Alert kind="info">This {account.role} already has access to everything{isReviewer ? ' except sign-up lists' : ''}. Switch to “Only what I select” to limit them. The choices you add below are kept.</Alert>
+            {isReviewer && (
+              <>
+                {mine.filter((g) => g.signup_list_id).map((g) => (
+                  <div className="item" key={g.id}><div className="grow">{name(g)}</div>
+                    <button className="btn small danger" onClick={() => setRevoking(g.id)}>Remove</button></div>
+                ))}
+                <Field label="Sign-up lists (view only)">
+                  <div className="row"><select className="input grow" value={sl} onChange={(e) => setSl(e.target.value)}><option value="">Choose sign-up list…</option>{signups.data?.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select>
+                    <button className="btn" disabled={!sl} onClick={() => add(null, null, sl)}>Add</button></div>
+                </Field>
+              </>
+            )}
+          </>
         ) : (
           <>
             {mine.length === 0 ? <Alert kind="warn">No access yet. They will see nothing until you add some.</Alert> : mine.map((g) => (
@@ -311,7 +326,7 @@ function GrantDialog({ account, onClose, onChanged }: { account: Account; onClos
                 <button className="btn" disabled={!tli} onClick={() => addT(null, tli)}>Add</button></div>
             </Field>}
             {hasSignups && (
-              <Field label="Sign-up lists">
+              <Field label={isReviewer ? 'Sign-up lists (view only)' : 'Sign-up lists'}>
                 <div className="row"><select className="input grow" value={sl} onChange={(e) => setSl(e.target.value)}><option value="">Choose sign-up list…</option>{signups.data?.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select>
                   <button className="btn" disabled={!sl} onClick={() => add(null, null, sl)}>Add</button></div>
               </Field>
@@ -340,16 +355,16 @@ function RoleDialog({ account, grants, onClose, onChanged }: { account: Account;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const name = account.full_name || account.email || 'This account';
-  const kept = (r: string) => grants.filter((g) => !(r === 'admin' || r === 'member' || (r === 'manager' && (g.list_id || g.tracker_list_id)) || (r === 'list_manager' && g.event_id) || (r === 'reviewer' && g.signup_list_id)));
+  const kept = (r: string) => grants.filter((g) => !(r === 'admin' || r === 'member' || (r === 'manager' && (g.list_id || g.tracker_list_id)) || (r === 'list_manager' && g.event_id)));
   const effect = (r: string) => {
     if (r === 'admin') return 'They get full control of the system. Any access they were given is cleared because admins do not need it.';
     if (r === 'member') return `They will only mark their own attendance by scanning. All access they were given is removed${grants.length ? ` (${grants.length} item${grants.length === 1 ? '' : 's'})` : ''}. If they have no personal details yet, they are asked for them next time they sign in.`;
     const lost = grants.length - kept(r).length;
     const base = r === 'manager' ? 'They work only with the events, sign-up lists and tracker events you give them.'
       : r === 'list_manager' ? 'They work only with the tracker lists, single attendance lists and sign-up lists you give them.'
-      : r === 'reviewer' ? 'They see reports and exports for what you give them.' : 'They register people at the venue.';
+      : r === 'reviewer' ? 'They see reports and exports for what you give them, and can view (not change) the sign-up lists you give them.' : 'They register people at the venue.';
     const keep = kept(r).length ? ` ${kept(r).length} access item${kept(r).length === 1 ? ' is' : 's are'} kept.` : '';
-    const drop = lost ? ` ${lost} item${lost === 1 ? '' : 's'} the new role cannot use ${lost === 1 ? 'is' : 'are'} removed (${r === 'manager' ? 'single lists' : r === 'list_manager' ? 'whole attendance events' : 'sign-up lists'}).` : '';
+    const drop = lost ? ` ${lost} item${lost === 1 ? '' : 's'} the new role cannot use ${lost === 1 ? 'is' : 'are'} removed (${r === 'manager' ? 'single lists' : 'whole attendance events'}).` : '';
     const scopeNote = r === 'manager' || r === 'list_manager' ? ' They always see only what you select.' : account.role === 'member' || account.role === 'admin' ? (r === 'reviewer' ? ' Reviewers start with only what you select, so choose their access next.' : ' Registrars start with access to everything; change that from Access and permissions if needed.') : '';
     return base + keep + drop + scopeNote;
   };

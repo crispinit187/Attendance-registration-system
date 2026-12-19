@@ -49,6 +49,7 @@ const REVIEWER: Item[] = [
   { to: '/review', label: 'Overview', icon: 'home', end: true },
   { to: '/review/attendance', label: 'Attendance', icon: 'chart' },
   { to: '/trackers', label: 'Trackers', icon: 'list' },
+  { to: '/signups', label: 'Sign-ups', icon: 'link' },
 ];
 const REGISTRAR = [
   { id: 'rg-mark', label: 'Mark', icon: 'search' },
@@ -112,7 +113,7 @@ export function HeaderActions() {
 const pagesFor = (role: string): { to: string; label: string }[] =>
   role === 'admin' ? ADMIN : role === 'manager' ? MANAGER : role === 'list_manager' ? LISTMGR
     : role === 'registrar' ? [{ to: '/registrar', label: 'Home' }, { to: '/registrar/mark', label: 'Mark attendance' }, { to: '/trackers', label: 'Trackers' }, { to: '/signups', label: 'Sign-ups' }]
-      : role === 'reviewer' ? [{ to: '/review', label: 'Overview' }, { to: '/review/attendance', label: 'Attendance' }, { to: '/trackers', label: 'Trackers' }] : [];
+      : role === 'reviewer' ? [{ to: '/review', label: 'Overview' }, { to: '/review/attendance', label: 'Attendance' }, { to: '/trackers', label: 'Trackers' }, { to: '/signups', label: 'Sign-ups' }] : [];
 
 const jump = (id: string) => {
   if (id.endsWith('-top')) window.scrollTo({ top: 0, behavior: 'smooth' });

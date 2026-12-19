@@ -48,8 +48,8 @@ function TeamDialog({ kind, targetId, team, lists, onClose }: { kind: Kind; targ
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [busy, setBusy] = useState(false);
   const reload = () => { void qc.invalidateQueries({ queryKey: ['team'] }); void qc.invalidateQueries({ queryKey: ['grants'] }); };
-  // Reviewers do not work with sign-up lists; everyone else can be given an event or a sign-up list.
-  const roles: Role[] = kind === 'event' ? ['manager', 'registrar', 'reviewer'] : kind === 'tracker' ? ['manager', 'list_manager', 'registrar', 'reviewer'] : ['manager', 'registrar'];
+  // Reviewers can be given a sign-up list too, to view only.
+  const roles: Role[] = kind === 'event' ? ['manager', 'registrar', 'reviewer'] : kind === 'tracker' ? ['manager', 'list_manager', 'registrar', 'reviewer'] : ['manager', 'registrar', 'reviewer'];
   const picked = (accounts.data ?? []).find((a) => a.id === pick);
   const inTeam = new Set(team.filter((t) => t.level !== 'list').map((t) => t.account_id));   // someone with one list can still be given another
   const options = (accounts.data ?? []).filter((a: Account) => roles.includes(a.role) && !a.disabled && !inTeam.has(a.id))
@@ -90,7 +90,7 @@ function TeamDialog({ kind, targetId, team, lists, onClose }: { kind: Kind; targ
             </select>
           </label>
         )}
-        <span className="hint">Registrars and reviewers set to “All events and lists” already see everything, so they are not listed here. Create accounts and change their access type on the Accounts page.</span>
+        <span className="hint">Registrars and reviewers set to “All events and lists” already see every event and list, so they are not needed here (reviewers still need each sign-up list given to them, and can only view it). Create accounts and change their access type on the Accounts page.</span>
         <button className="btn ghost block" onClick={onClose}>Close</button>
       </div>
       {removing && (

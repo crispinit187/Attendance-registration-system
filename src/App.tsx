@@ -128,7 +128,7 @@ export default function App() {
           <Route path="/registrar" element={<RegistrarHome />} />
           <Route path="/registrar/mark" element={<Registrar />} />
         </Route>
-        <Route element={<Guard roles={['admin', 'manager', 'list_manager', 'registrar']}><Shell /></Guard>}>
+        <Route element={<Guard roles={['admin', 'manager', 'list_manager', 'registrar', 'reviewer']}><Shell /></Guard>}>
           <Route path="/signups" element={<SignupLists />} />
           <Route path="/signups/:id" element={<SignupDetail />} />
         </Route>

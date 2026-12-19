@@ -270,3 +270,7 @@ Sign-up forms (public and staff) choose the **District** from a searchable list 
 - Run `supabase/sql/40_district_import_and_pick.sql` in Supabase (after 39). Do not re-run older SQL files after it.
 - **Structure → Import districts** loads Area + District lists. It shows what is already there, what is new and what looks like an existing district, before anything is saved. It never renames or moves existing districts, and every import can be undone.
 - If the list cannot be loaded, the forms fall back to typing the district and choosing the area.
+
+## Reviewers and sign-up lists
+
+A reviewer can be given a sign-up list (on the Accounts page, or from the list's Team panel) and can then **view** it: entries, Details, Analytics and exports. They cannot add, edit, merge, remove, open or close anything, and contact numbers are hidden from them. A reviewer only sees the sign-up lists given to them; the "All events and lists" setting does not apply to sign-ups. This is enforced in the database (`41_reviewer_signups_readonly.sql`), not only by hiding buttons.

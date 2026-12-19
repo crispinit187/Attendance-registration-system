@@ -6,11 +6,12 @@ import { errMsg, fmtDateTime } from '../../lib/format';
 import type { SignupListRow } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { SignupForm } from './SignupForm';
-import { StaffTop, useCanEdit, useCanManage } from './common';
+import { StaffTop, useCanEdit, useCanManage, useIsReviewer } from './common';
 
 export function SignupLists() {
   const isAdmin = useCanManage();
   const canEdit = useCanEdit();
+  const viewOnly = useIsReviewer();
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -20,7 +21,7 @@ export function SignupLists() {
   const reload = () => { void qc.invalidateQueries({ queryKey: ['signup-lists'] }); void qc.invalidateQueries({ queryKey: ['signup'] }); };
 
   return (
-    <div className={`page ${isAdmin ? 'wide' : ''} stack`} style={isAdmin ? undefined : { paddingTop: 32, gap: 20 }}>
+    <div className={`page ${isAdmin || viewOnly ? 'wide' : ''} stack`} style={isAdmin || viewOnly ? undefined : { paddingTop: 32, gap: 20 }}>
       <StaffTop />
       <div className="row between">
         <div>

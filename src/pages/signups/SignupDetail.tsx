@@ -7,7 +7,7 @@ import { errMsg, fmtDateTime, initials } from '../../lib/format';
 import type { PersonCard, ProfileInput, SignupDetailInfo, SignupEntry, SignupMatch } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Field, Icon, Loading, Modal, useToast } from '../../components/ui';
 import { PersonForm } from '../../components/PersonForm';
-import { StaffTop, useCanAddPerson, useCanEdit, useCanManage, useIsAdmin } from './common';
+import { StaffTop, useCanAddPerson, useCanEdit, useCanManage, useIsAdmin, useIsReviewer } from './common';
 import { TeamPanel } from '../../components/TeamPanel';
 import { PasteTab } from './PasteTab';
 import { QrTab } from './QrTab';
@@ -32,6 +32,7 @@ export function SignupDetail() {
   const qc = useQueryClient();
   const toast = useToast();
   const canAdd = useCanAddPerson();
+  const viewOnly = useIsReviewer();
   const [tab, setTab] = useState<Tab | null>(null);
   const [act, setAct] = useState<boolean | null>(null);
   const [adding, setAdding] = useState(false);
@@ -45,7 +46,7 @@ export function SignupDetail() {
   };
 
   const wrap = (children: React.ReactNode) => (
-    <div className={`page ${isAdmin ? 'wide' : ''} stack`} style={isAdmin ? undefined : { paddingTop: 32, gap: 20 }}><StaffTop />{children}</div>
+    <div className={`page ${isAdmin || viewOnly ? 'wide' : ''} stack`} style={isAdmin || viewOnly ? undefined : { paddingTop: 32, gap: 20 }}><StaffTop />{children}</div>
   );
   if (q.isLoading) return wrap(<Loading />);
   if (q.error || !list) return wrap(<Alert>{errMsg(q.error ?? 'Sign-up list not found.')} <Link to="/signups">Back to sign-ups</Link></Alert>);
@@ -55,7 +56,7 @@ export function SignupDetail() {
   const cur: Tab = tab ?? (multi ? 'grid' : 'entries');
   const waiting = gridQ.data ? gridQ.data.rows.filter((r) => r.status === 'pending').length : 0;
   const people = gridQ.data ? gridQ.data.rows.filter((r) => r.status !== 'pending').length : list.entries;
-  const tabIds: Tab[] = multi ? (isAdmin ? ['grid', 'review', 'analytics', 'details', 'qr'] : ['grid', 'qr']) : (isAdmin ? ['entries', 'paste', 'analytics', 'details', 'qr'] : ['entries', 'paste', 'qr']);
+  const tabIds: Tab[] = viewOnly ? (multi ? ['grid', 'analytics', 'details'] : ['entries', 'analytics', 'details']) : multi ? (isAdmin ? ['grid', 'review', 'analytics', 'details', 'qr'] : ['grid', 'qr']) : (isAdmin ? ['entries', 'paste', 'analytics', 'details', 'qr'] : ['entries', 'paste', 'qr']);
   return wrap(
     <>
       <div className="row between">
@@ -92,7 +93,7 @@ export function SignupDetail() {
 
       {cur === 'entries' && <EntriesTab list={list} isAdmin={isAdmin} reallyAdmin={reallyAdmin} />}
       {cur === 'paste' && <PasteTab list={list} />}
-      {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} canFix={canFix} />}
+      {cur === 'grid' && <MultiDayTab list={list} canManage={isAdmin} canFix={canFix} readOnly={viewOnly} />}
       {cur === 'review' && <ReviewTab list={list} />}
       {cur === 'analytics' && <AnalyticsTab list={list} days={gridQ.data?.days ?? []} />}
       {cur === 'details' && <DetailsTab list={list} days={gridQ.data?.days ?? []} />}
@@ -116,6 +117,7 @@ const srcLabel = (e: SignupEntry) =>
 
 function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; isAdmin: boolean; reallyAdmin: boolean }) {
   const canAddHere = useCanAddPerson();
+  const viewOnly = useIsReviewer();
   const canFix = canAddHere && (isAdmin || list.status === 'open');   // managers any time, registrars while the list is open
   const qc = useQueryClient();
   const toast = useToast();
@@ -195,7 +197,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
         </p>}
       </div>
 
-      {isAdmin && <SignupExport list={list} rows={live} filtered={filtActive(f)} />}
+      {(isAdmin || viewOnly) && <SignupExport list={list} rows={live} filtered={filtActive(f)} />}
 
       {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
       {removing && (

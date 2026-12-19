@@ -23,3 +23,5 @@ export const useIsAdmin = () => useAuth().account?.role === 'admin';
 export const useCanManage = () => ['admin', 'manager', 'list_manager'].includes(useAuth().account?.role ?? '');
 /** Admins and event managers only: create, edit and delete lists, make new links, see who has access. */
 export const useCanEdit = () => ['admin', 'manager'].includes(useAuth().account?.role ?? '');
+/** Reviewers view a sign-up list they were given (entries, details, analytics, exports) and change nothing. */
+export const useIsReviewer = () => useAuth().account?.role === 'reviewer';

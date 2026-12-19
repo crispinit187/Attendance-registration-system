@@ -25,7 +25,7 @@ export function useSignupGrid(listId: string) {
 }
 
 /** People down, days across. Staff open and close each day; each tick shows the time the person was marked. */
-export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInfo; canManage: boolean; canFix: boolean }) {
+export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { list: SignupDetailInfo; canManage: boolean; canFix: boolean; readOnly?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useSignupGrid(list.id);
@@ -166,7 +166,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
                         const at = r.marks[d.id];
                         return (
                           <td className="daycol" key={d.id}>
-                            <button className={`mdcell ${at ? 'on' : ''} ${at && wait ? 'wait' : ''}`} disabled={wait || dayLocked(d) || busy === `${r.id}${d.id}` || (Boolean(at) && !canManage)}
+                            <button className={`mdcell ${at ? 'on' : ''} ${at && wait ? 'wait' : ''}`} disabled={readOnly || wait || dayLocked(d) || busy === `${r.id}${d.id}` || (Boolean(at) && !canManage)}
                               aria-label={`${r.display_name}, ${fmtDay(d.day)}: ${at ? 'present' : 'not marked'}`}
                               onClick={() => (at ? setUnmark({ row: r, day: d }) : void run(`${r.id}${d.id}`, () => api.signupMark(r.id, d.id, true)))}>
                               {at ? <><Icon name="check" size={14} /><span>{fmtTime(at)}</span></> : '·'}
@@ -205,7 +205,7 @@ export function MultiDayTab({ list, canManage, canFix }: { list: SignupDetailInf
         </div>
       )}
 
-      {canManage && <GridExport list={list} grid={g} />}
+      {(canManage || readOnly) && <GridExport list={list} grid={g} />}
 
       {editing && <EditPersonDialog target={editing} list={list} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); toast('Saved.'); }} />}
       {dropping && (
