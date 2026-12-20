@@ -11,6 +11,10 @@ export interface SignupAnalytics {
   day_dates?: string[] | null; area_filter?: string[] | null;
   total: number; pending: number; with_phone: number; matched: number; forced: number;
   districts: Counted[]; areas: Counted[]; voices: Counted[]; titles: Counted[];
+  /** People per choir ("Not set" for none); only when someone has a choir. Added on this side, not by the database. */
+  choirs?: Counted[];
+  /** On several days: how many of each choir came each day. */
+  choir_days?: { choirs: string[]; days: { day: string; counts: number[] }[] };
   sources: Partial<Record<'public' | 'staff' | 'paste', number>>;
   hours: { hour: number; n: number }[];
   days: { day: string; present: number }[];
@@ -30,6 +34,8 @@ export function signupHeadline(a: SignupAnalytics): string {
   const bits = [`${people(a.total)} ${a.multi_day ? (a.day ? 'were present' : 'came') : 'signed up'} ${when}`.replace(/\s+/g, ' ').trim() + ` (${a.title}).`];
   if (d) bits.push(`${d.name} led with ${d.n}, ${pct2(d.n, a.total)}%.`);
   if (v) bits.push(`${v.name} was the largest voice part.`);
+  const c = a.choirs ? real(a.choirs)[0] : undefined;
+  if (c) bits.push(`${c.name} was the largest choir, ${c.n} (${pct2(c.n, a.total)}%).`);
   if (a.multi_day && a.day && a.returning?.new_today != null) bits.push(`${a.returning.new_today} were new and ${a.returning.returning_today ?? 0} had come before.`);
   if (a.pending) bits.push(`${people(a.pending)} still waiting for review.`);
   return bits.join(' ');
@@ -90,6 +96,7 @@ export async function analyticsReport(a: SignupAnalytics, o: { landscape?: boole
   }
   d.section('Who came, and from where');
   const bars = (list: Counted[], title: string) => d.bars(list.slice(0, 12).map((r) => ({ label: r.name, value: r.n })), { title, total: a.total });
+  if (a.choirs?.length) { d.segmented(a.choirs.map((r) => ({ label: r.name, value: r.n }))); d.caption('By choir: how many people from each choir.'); }
   bars(a.districts, 'By district'); bars(a.voices, 'By voice part'); bars(a.areas, 'By area'); bars(a.titles, 'By title');
   if (a.multi_day && a.returning) {
     d.section('How often people came', undefined, 110);
@@ -105,6 +112,8 @@ export async function analyticsReport(a: SignupAnalytics, o: { landscape?: boole
   d.section('Figures in detail');
   const t = (title: string, head: string[], body: (string | number)[][]) => d.table({ title, head, rows: body, right: head.slice(1).map((_, i) => i + 1) });
   t('By district', ['District', 'People', 'Share'], rows(a.districts, a.total)); t('By area', ['Area', 'People', 'Share'], rows(a.areas, a.total));
+  if (a.choirs?.length) t('By choir', ['Choir', 'People', 'Share'], rows(a.choirs, a.total));
+  if (a.choir_days) t('Choir by day', ['Choir', ...a.choir_days.days.map((x) => fmtDay(x.day))], a.choir_days.choirs.map((n, i) => [n, ...a.choir_days!.days.map((x) => x.counts[i] ?? 0)]));
   t('By voice part', ['Voice part', 'People', 'Share'], rows(a.voices, a.total)); t('By title', ['Title', 'People', 'Share'], rows(a.titles, a.total));
   t('How people signed up', ['How', 'People', 'Share'], Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct2(n ?? 0, a.total)}%`]));
   t(a.multi_day ? 'By day' : 'By date', ['Day', 'People'], a.days.map((x) => [fmtDay(x.day, true), x.present]));
@@ -117,6 +126,8 @@ export function analyticsSheets(a: SignupAnalytics): Sheet[] {
   const r = a.returning;
   const one = (name: string, label: string, list: Counted[]): Sheet => ({ name, head: [label, 'People', 'Share'], rows: rows(list, a.total), widths: [30, 10, 10] });
   return [
+    ...(a.choirs?.length ? [one('Choir', 'Choir', a.choirs)] : []),
+    ...(a.choir_days ? [{ name: 'Choir by day', head: ['Choir', ...a.choir_days.days.map((x) => fmtDay(x.day))], rows: a.choir_days.choirs.map((n, i) => [n, ...a.choir_days!.days.map((x) => x.counts[i] ?? 0)]) as (string | number)[][], widths: [30, ...a.choir_days.days.map(() => 12)] }] : []),
     one('District', 'District', a.districts), one('Area', 'Area', a.areas), one('Voice part', 'Voice part', a.voices), one('Title', 'Title', a.titles),
     { name: 'How they signed up', head: ['How', 'People', 'Share'], rows: Object.entries(a.sources).map(([k, n]) => [SOURCE_LABEL[k] ?? k, n ?? 0, `${pct2(n ?? 0, a.total)}%`]), widths: [30, 10, 10] },
     { name: a.multi_day ? 'By day' : 'By date', head: ['Day', 'People'], rows: a.days.map((d) => [fmtDay(d.day, true), d.present]), widths: [30, 10] },

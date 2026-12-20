@@ -40,6 +40,29 @@ const profileArgs = (p: ProfileInput) => ({
 // create_person / update_person also take the congregation
 const profileArgsC = (p: ProfileInput) => ({ ...profileArgs(p), p_congregation: p.congregation || null });
 
+type ChoirRow = { choir?: string | null; area_id: string | null; status?: string; removed?: boolean; marks?: Record<string, string> };
+async function choirSource(multi: boolean, list: string): Promise<{ rows: ChoirRow[]; days: { id: string; day: string }[] }> {
+  if (multi) { const g = await rpc<SignupGrid>('signup_grid', { p_list: list }); return { rows: g.rows, days: g.days }; }
+  return { rows: await rpc<SignupEntry[]>('signup_entries', { p_list: list, p_include_removed: false }), days: [] };
+}
+/** Adds the people-per-choir counts (and, on several days, choir by day) to the analytics. */
+function withChoirs(a: SignupAnalytics, src: { rows: ChoirRow[]; days: { id: string; day: string }[] }, dayIds: string[], areaIds: string[], areaUnset: boolean): SignupAnalytics {
+  const inArea = (r: ChoirRow) => (!areaIds.length && !areaUnset) || (r.area_id ? areaIds.includes(r.area_id) : areaUnset);
+  const chosen = dayIds.length ? src.days.filter((d) => dayIds.includes(d.id)) : src.days;
+  const people = src.rows.filter((r) => r.status !== 'pending' && !r.removed && inArea(r) && (!a.multi_day || chosen.some((d) => r.marks?.[d.id])));
+  if (!people.some((r) => r.choir)) return a;
+  const NOT = 'Not set';
+  const count = (rs: ChoirRow[]) => { const m = new Map<string, number>(); for (const r of rs) { const k = r.choir?.trim() || NOT; m.set(k, (m.get(k) ?? 0) + 1); } return m; };
+  const order = (m: Map<string, number>) => [...m].map(([name, n]) => ({ name, n })).sort((x, y) => (x.name === NOT ? 1 : y.name === NOT ? -1 : y.n - x.n || x.name.localeCompare(y.name)));
+  const out: SignupAnalytics = { ...a, choirs: order(count(people)) };
+  if (a.multi_day && chosen.length > 1) {
+    const names = out.choirs!.map((c) => c.name);
+    const shown = [...chosen].sort((x, y) => x.day.localeCompare(y.day)).filter((d) => people.some((r) => r.marks?.[d.id]));
+    out.choir_days = { choirs: names, days: shown.map((d) => { const m = count(people.filter((r) => r.marks?.[d.id])); return { day: d.day, counts: names.map((n) => m.get(n) ?? 0) }; }) };
+  }
+  return out;
+}
+
 export const api = {
   // lookups
   areas: () => must<Lookup[]>(supabase.from('areas').select('*').order('sort').order('name')),
@@ -292,8 +315,11 @@ export const api = {
   roleDashboard: (event: string | null) => rpc<RoleDash>('role_dashboard', { p_event: event }),
   adminDashboard: (event: string | null) => rpc<AdminDash>('admin_dashboard', { p_event: event }),
   /** days: the days to look at (null or empty = all); areaIds and areaUnset pick areas (none = every area). */
-  signupAnalytics: (list: string, days: string[] | null, areaIds: string[] = [], areaUnset = false) =>
-    rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_days: days?.length ? days : null, p_areas: areaIds.length ? areaIds : null, p_area_unset: areaUnset }),
+  signupAnalytics: async (list: string, days: string[] | null, areaIds: string[] = [], areaUnset = false): Promise<SignupAnalytics> => {
+    const a = await rpc<SignupAnalytics>('signup_analytics', { p_list: list, p_days: days?.length ? days : null, p_areas: areaIds.length ? areaIds : null, p_area_unset: areaUnset });
+    // The choir figures come from the same people as the names tables, so they always agree with them. Never blocks the rest.
+    try { return withChoirs(a, await choirSource(a.multi_day, list), days ?? [], areaIds, areaUnset); } catch { return a; }
+  },
   backupTable: (name: string) => rpc<Record<string, unknown>[]>('backup_table', { p_name: name }),
   logBackup: (rows: number, tables: number, details: Record<string, unknown> = {}) => rpc<{ id: string; made_at: string }>('log_backup', { p_rows: rows, p_tables: tables, p_details: details }),
   lastBackup: () => rpc<{ made_at: string; by: string | null; rows: number; tables: number } | null>('last_backup'),

@@ -43,14 +43,14 @@ function Bars({ rows, total, cls, limit = 12, onNotSet }: { rows: Counted[]; tot
   );
 }
 
-function Donut({ parts }: { parts: { label: string; n: number }[] }) {
+export function Donut({ parts, label = 'How people signed up' }: { parts: { label: string; n: number }[]; label?: string }) {
   const total = parts.reduce((s, p) => s + p.n, 0);
   if (!total) return <p className="muted small" style={{ margin: 0 }}>No data yet.</p>;
   const R = 52, C = 2 * Math.PI * R;
   let off = 0;
   return (
     <div className="row" style={{ gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="How people signed up">
+      <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label={label}>
         <g transform="rotate(-90 70 70)">
           {parts.map((p, i) => {
             const len = (p.n / total) * C;
@@ -65,6 +65,18 @@ function Donut({ parts }: { parts: { label: string; n: number }[] }) {
       <div className="stack" style={{ gap: 6 }}>
         {parts.map((p, i) => <span key={p.label} className="small"><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, marginRight: 8, background: TONE_VAR[i % TONE_VAR.length] }} />{p.label}: <b>{p.n}</b> ({pct2(p.n, total)}%)</span>)}
       </div>
+    </div>
+  );
+}
+
+/** How many of each choir came on each day (several days only). */
+export function ChoirDays({ data }: { data: NonNullable<SignupAnalytics['choir_days']> }) {
+  return (
+    <div className="dtl" style={{ overflowX: 'auto' }}>
+      <table className="tbl">
+        <thead><tr><th>Choir</th>{data.days.map((d) => <th key={d.day} style={{ textAlign: 'right' }}>{fmtDay(d.day)}</th>)}</tr></thead>
+        <tbody>{data.choirs.map((c, i) => <tr key={c}><td className="wrapcell">{c}</td>{data.days.map((d) => <td key={d.day} style={{ textAlign: 'right' }}>{d.counts[i] ?? 0}</td>)}</tr>)}</tbody>
+      </table>
     </div>
   );
 }
@@ -119,6 +131,16 @@ export function AnalyticsTab({ list, days: dayOptions }: { list: SignupDetailInf
         <Block title="By voice part"><Bars rows={a.voices} total={a.total} cls="c1" onNotSet={() => setNotSet('voice')} /></Block>
         <Block title="By title"><Bars rows={a.titles} total={a.total} cls="c3" onNotSet={() => setNotSet('title')} /></Block>
       </div>
+
+      {a.choirs && a.choirs.length > 0 && (
+        <div className="grid c2">
+          <Block title="By choir" note="Share of the people counted above.">
+            <Donut label="By choir" parts={a.choirs.filter((c) => c.n > 0).map((c) => ({ label: c.name, n: c.n }))} />
+            {a.choirs.some((c) => c.name === 'Not set') && <button type="button" className="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setNotSet('choir')}>See who has no choir</button>}
+          </Block>
+          {a.choir_days && <Block title="Choir by day" note="People from each choir who came each day."><ChoirDays data={a.choir_days} /></Block>}
+        </div>
+      )}
 
       {a.days.length > 0 && (
         <Block title={a.multi_day ? 'People per day' : 'Sign-ups per date'}>

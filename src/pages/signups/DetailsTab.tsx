@@ -1,3 +1,4 @@
+import { ChoirDays, Donut } from './AnalyticsTab';
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -114,7 +115,8 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
       <div className="dtl-grid">
         <Block title="By district" note="Tap a district to see its people."><Breakdown label="District" rows={a.districts} total={a.total} onOpen={open('district')} /></Block>
         <Block title="By area" note="Tap an area to see its people."><Breakdown label="Area" rows={a.areas} total={a.total} onOpen={open('area')} /></Block>
-        {choirRows.length > 0 && <Block title="By choir" note="Tap a choir to see its people."><Breakdown label="Choir" rows={choirRows} total={rows.length} onOpen={open('choir')} /></Block>}
+        {choirRows.length > 0 && <Block title="By choir" note="Tap a choir to see its people."><Donut label="By choir" parts={choirRows.map((c) => ({ label: c.name, n: c.n }))} /><Breakdown label="Choir" rows={choirRows} total={rows.length} onOpen={open('choir')} /></Block>}
+        {a.choir_days && <Block title="Choir by day" note="People from each choir who came each day."><ChoirDays data={a.choir_days} /></Block>}
         <Block title="By voice part" note="Tap a voice part to see its people."><Breakdown label="Voice part" rows={a.voices} total={a.total} onOpen={open('voice')} /></Block>
         <Block title="By title"><Breakdown label="Title" rows={a.titles} total={a.total} /></Block>
         <Block title="How people signed up"><Breakdown label="How" rows={sources} total={a.total} /></Block>
