@@ -18,7 +18,7 @@ import { useSignupGrid } from './MultiDayTab';
 
 type Row = EntryLike & { id: string; full_name: string; marks?: Record<string, string> };
 type Focus = { key: Exclude<FilterKey, 'title'>; name: string };
-const FIELD: Record<Focus['key'], string> = { district: 'District', area: 'Area', voice: 'Voice part' };
+const FIELD: Record<Focus['key'], string> = { district: 'District', area: 'Area', voice: 'Voice part', choir: 'Choir' };
 
 const Block = ({ title, note, children, id }: { title: string; note?: string; children: React.ReactNode; id?: string }) => (
   <div className="card flat stack" style={{ gap: 10 }} id={id}><h3 style={{ margin: 0 }}>{title}</h3>{note && <p className="muted small" style={{ margin: 0 }}>{note}</p>}{children}</div>
@@ -75,6 +75,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
 
   const shown = rows.filter((r) => (!focus || valueOf(r, focus.key, tnames) === (focus.name === 'Not set' ? '' : focus.name))
     && matchesAll(search, [r.full_name, titleOf(r, tnames), r.area, r.district, r.voice_part, phones && r.contact]));
+  const hasChoir = rows.some((r) => r.choir);
   const regular = useMemo(() => (multi ? rows.map((r) => ({ r, n: came(r).length })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.r.full_name.localeCompare(b.r.full_name)).slice(0, 15) : []), [rows, sel, multi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (q.isLoading) return <Loading />;
@@ -86,6 +87,13 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
     setTimeout(() => namesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   };
   const sources = (['public', 'staff', 'paste'] as const).map((k) => ({ name: SOURCE_LABEL[k]!, n: a.sources[k] ?? 0 })).filter((x) => x.n > 0);
+  // People per choir (only when someone has one): counted from the names below, so they follow the day and area choices
+  const choirRows: Counted[] = (() => {
+    const m = new Map<string, number>();
+    for (const r of rows) { const k = r.choir?.trim() || 'Not set'; m.set(k, (m.get(k) ?? 0) + 1); }
+    if (![...m.keys()].some((k) => k !== 'Not set')) return [];
+    return [...m].map(([name, n]) => ({ name, n })).sort((x, y) => (x.name === 'Not set' ? 1 : y.name === 'Not set' ? -1 : y.n - x.n || x.name.localeCompare(y.name)));
+  })();
   const dayRows: Counted[] = a.days.map((d) => ({ name: fmtDay(d.day, true), n: d.present }));
 
   return (
@@ -106,6 +114,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
       <div className="dtl-grid">
         <Block title="By district" note="Tap a district to see its people."><Breakdown label="District" rows={a.districts} total={a.total} onOpen={open('district')} /></Block>
         <Block title="By area" note="Tap an area to see its people."><Breakdown label="Area" rows={a.areas} total={a.total} onOpen={open('area')} /></Block>
+        {choirRows.length > 0 && <Block title="By choir" note="Tap a choir to see its people."><Breakdown label="Choir" rows={choirRows} total={rows.length} onOpen={open('choir')} /></Block>}
         <Block title="By voice part" note="Tap a voice part to see its people."><Breakdown label="Voice part" rows={a.voices} total={a.total} onOpen={open('voice')} /></Block>
         <Block title="By title"><Breakdown label="Title" rows={a.titles} total={a.total} /></Block>
         <Block title="How people signed up"><Breakdown label="How" rows={sources} total={a.total} /></Block>
@@ -120,7 +129,7 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
             <div className="dtl">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Name</th><th className="hide-sm">District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
-                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell"><div className="nm">{shortName(r, titles)}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td className="hide-sm">{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {started.length}</td></tr>)}</tbody>
+                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell"><span className="hide-sm">{r.full_name}</span><span className="sm-inline">{shortName(r, titles)}</span>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td className="hide-sm">{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {started.length}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -136,13 +145,13 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
           {!shown.length ? <p className="muted small" style={{ margin: 0 }}>No one matches.</p> : (
             <div className="table-wrap" style={{ maxHeight: '60dvh', overflowY: 'auto' }}>
               <table className="tbl entgrid">
-                <thead><tr><th className="hide-sm">#</th><th className="namecell">Name</th><th>Title</th><th>Area</th><th>District</th><th>Voice</th>{phones && <th>Phone</th>}{multi && <><th>Days came</th><th>Which days</th></>}</tr></thead>
+                <thead><tr><th className="hide-sm">#</th><th className="namecell">Name</th><th>Title</th><th>Area</th><th>District</th>{hasChoir && <th>Choir</th>}<th>Voice</th>{phones && <th>Phone</th>}{multi && <><th>Days came</th><th>Which days</th></>}</tr></thead>
                 <tbody>
                   {shown.map((r, i) => {
                     const c = came(r);
                     return (
                       <tr key={r.id}>
-                        <td className="hide-sm">{i + 1}</td><td className="namecell"><div className="nm">{r.full_name}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td>{titleOf(r, tnames)}</td><td>{r.area ?? ''}</td><td className="hide-sm">{r.district ?? ''}</td><td>{r.voice_part ?? ''}</td>
+                        <td className="hide-sm">{i + 1}</td><td className="namecell"><span className="nm">{r.full_name}</span>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td>{titleOf(r, tnames)}</td><td>{r.area ?? ''}</td><td className="hide-sm">{r.district ?? ''}</td>{hasChoir && <td>{r.choir ?? ''}</td>}<td>{r.voice_part ?? ''}</td>
                         {phones && <td>{r.contact ?? ''}</td>}
                         {multi && <><td>{c.length} of {started.length}</td><td>{c.map((d) => fmtDay(d.day)).join(', ')}</td></>}
                       </tr>

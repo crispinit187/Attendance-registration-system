@@ -74,6 +74,7 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
   if (q.error || !g || !stats) return <Alert>{errMsg(q.error ?? 'Could not load the days.')}</Alert>;
   const shown = g.rows.filter((r) => (showWaiting || r.status !== 'pending') && entryPasses(r, f, tnames, canManage));
   const peak = Math.max(1, ...sel.map((d) => d.present));
+  const hasChoir = g.rows.some((r) => r.choir);
   const dayLocked = (d: SignupDay) => !canManage && !d.is_open;
 
   return (
@@ -152,8 +153,10 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
               <thead>
                 <tr>
                   <th className="namecell">Name</th>
+                  <th className="hide-sm">Area</th><th className="hide-sm">District</th>{hasChoir && <th className="hide-sm">Choir</th>}<th className="hide-sm">Voice</th>{canManage && <th className="hide-sm">Contact</th>}
                   {g.days.map((d) => <th className="daycol" key={d.id}>{fmtDay(d.day)}{d.is_open && <div className="muted small">open</div>}</th>)}
-                  <th className="daycol">Days</th><th>Area</th><th className="hide-sm">District</th><th>Voice</th>{canManage && <th>Contact</th>}{canFix && <th />}
+                  <th className="daycol">Days</th>
+                  <th className="sm-cell">Area</th>{hasChoir && <th className="sm-cell">Choir</th>}<th className="sm-cell">Voice</th>{canManage && <th className="sm-cell">Contact</th>}{canFix && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -161,7 +164,8 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
                   const wait = r.status === 'pending';
                   return (
                     <tr key={r.id}>
-                      <td className="namecell"><div className="nm">{shortName(r, titles)} {wait && <Badge kind="warn">waiting for review</Badge>}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td>
+                      <td className="namecell"><span className="nm"><span className="hide-sm">{r.display_name}</span><span className="sm-inline">{shortName(r, titles)}</span> {wait && <Badge kind="warn">waiting for review</Badge>}</span>{r.district && <div className="sub sm-only">{r.district}</div>}</td>
+                      <td className="hide-sm">{r.area}</td><td className="hide-sm">{r.district}</td>{hasChoir && <td className="hide-sm">{r.choir}</td>}<td className="hide-sm">{r.voice_part}</td>{canManage && <td className="hide-sm">{r.contact}</td>}
                       {g.days.map((d) => {
                         const at = r.marks[d.id];
                         return (
@@ -175,7 +179,7 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
                         );
                       })}
                       <td className="daycol"><b>{wait ? '–' : Object.keys(r.marks).length}</b></td>
-                      <td>{r.area}</td><td className="hide-sm">{r.district}</td><td>{r.voice_part}</td>{canManage && <td>{r.contact}</td>}
+                      <td className="sm-cell">{r.area}</td>{hasChoir && <td className="sm-cell">{r.choir}</td>}<td className="sm-cell">{r.voice_part}</td>{canManage && <td className="sm-cell">{r.contact}</td>}
                       {canFix && <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
                         <button className="btn small" onClick={() => setEditing(r)}>Edit</button>
                         {canRemove && <button className="btn small danger" onClick={() => setDropping(r)}>Remove</button>}

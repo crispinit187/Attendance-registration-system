@@ -9,7 +9,7 @@ import type { SignupDetailInfo } from '../../lib/types';
 import { Alert, Loading, Modal, useToast } from '../../components/ui';
 import { EditPersonDialog, type EditTarget } from './EditPersonDialog';
 
-export const FIELD_NAME: Record<FilterKey, string> = { title: 'title', area: 'area', district: 'district', voice: 'voice part' };
+export const FIELD_NAME: Record<FilterKey, string> = { title: 'title', area: 'area', district: 'district', voice: 'voice part', choir: 'choir' };
 
 type Row = EntryLike & EditTarget & { id: string };
 

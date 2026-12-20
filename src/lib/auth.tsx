@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { clearOffline } from './offline';
 import { supabase } from './supabase';
 import { api } from './api';
-import type { Account, Person } from './types';
+import type { Account, Lookup, Person } from './types';
 
 interface AuthState {
   loading: boolean;
@@ -85,8 +85,10 @@ export function useLookups() {
   const areas = useQuery({ queryKey: ['areas'], queryFn: api.areas, staleTime: 60_000 });
   const titles = useQuery({ queryKey: ['titles'], queryFn: api.titles, staleTime: 60_000 });
   const voices = useQuery({ queryKey: ['voices'], queryFn: api.voiceParts, staleTime: 60_000 });
+  // Choirs may not exist yet (before SQL 42 is run): the list is then simply empty and nothing asks for a choir.
+  const choirs = useQuery({ queryKey: ['choirs'], queryFn: () => api.choirs().catch(() => [] as Lookup[]), staleTime: 60_000 });
   return {
-    areas: areas.data ?? [], titles: titles.data ?? [], voices: voices.data ?? [],
+    areas: areas.data ?? [], titles: titles.data ?? [], voices: voices.data ?? [], choirs: choirs.data ?? [],
     ready: !!(areas.data && titles.data && voices.data),
   };
 }

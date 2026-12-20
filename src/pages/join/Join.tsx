@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { joinApi, type JoinForm, type Position } from '../../lib/join';
@@ -10,9 +10,9 @@ import { Turnstile, turnstileEnabled } from '../../components/Turnstile';
 import { Combo, SuggestInput } from '../../components/Combobox';
 import { AreaLocked, DistrictPicker, useDistricts } from '../../components/DistrictPicker';
 
-const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '' };
+const empty: JoinForm = { title_id: null, title_specify: '', full_name: '', area_id: null, voice_part_id: null, district: '', contact: '', choir_id: null };
 
-const LABEL: Record<string, string> = { title: 'Title', specify: 'Title details', name: 'Full name', area: 'Area', voice: 'Voice part', district: 'District', contact: 'Contact' };
+const LABEL: Record<string, string> = { title: 'Title', specify: 'Title details', name: 'Full name', area: 'Area', choir: 'Choir', voice: 'Voice part', district: 'District', contact: 'Contact' };
 
 type Outcome = { kind: 'created' | 'already' | 'pending'; name: string; day?: string } | { kind: 'similar'; match: string } | null;
 
@@ -45,6 +45,10 @@ export function Join() {
   const [f, setF] = useState<JoinForm>(empty);
   // The district list (each district comes with its area). If it cannot be loaded, the form falls back to typing as before.
   const dl = useDistricts(['join-districts', code], () => joinApi.districtOptions(ticket.current ?? code), Boolean(info.data?.open));
+  const choirQ = useQuery({ queryKey: ['join-choirs', code], queryFn: () => joinApi.choirOptions(ticket.current ?? code), enabled: Boolean(info.data?.open), staleTime: 5 * 60_000 });
+  const choirs = choirQ.data ?? [];
+  // When the list offers just one choir, it is chosen for them
+  useEffect(() => { if (choirs.length === 1 && !f.choir_id) setF((x) => (x.choir_id ? x : { ...x, choir_id: choirs[0]!.id })); }, [choirs, f.choir_id]);
   const chosen = dl.options.find((o) => o.name === f.district && o.area_id === f.area_id) ?? null;
   const [token, setToken] = useState<string | null>(null);
   const [reset, setReset] = useState(0);
@@ -55,7 +59,7 @@ export function Join() {
   const formRef = useRef<HTMLFormElement>(null);
   const [out, setOut] = useState<Outcome>(null);
   // the red mark of a field fades as soon as it is fixed
-  const KEY: Partial<Record<keyof JoinForm, string>> = { title_id: 'title', title_specify: 'specify', full_name: 'name', area_id: 'area', voice_part_id: 'voice', district: 'district', contact: 'contact' };
+  const KEY: Partial<Record<keyof JoinForm, string>> = { title_id: 'title', title_specify: 'specify', full_name: 'name', area_id: 'area', voice_part_id: 'voice', district: 'district', contact: 'contact', choir_id: 'choir' };
   const set = <K extends keyof JoinForm>(k: K, v: JoinForm[K]) => {
     setF((p) => ({ ...p, [k]: v }));
     const key = KEY[k];
@@ -75,6 +79,7 @@ export function Join() {
       if (!f.area_id) bad.area = 'Choose your area';
       if (f.district.trim().length < 2) bad.district = 'Enter your district';
     }
+    if (choirs.length > 0 && !f.choir_id) bad.choir = 'Choose your choir';
     if (!f.voice_part_id) bad.voice = 'Choose your voice part';
     if (!contactOk(f.contact)) bad.contact = 'Use the form +260 977 123 456, or leave it empty';
     setErrs(bad);
@@ -188,6 +193,15 @@ export function Join() {
                     <FieldError message={errs.district} />
                   </label>
                 </div>
+                )}
+
+                {choirs.length > 0 && (
+                  <div className={`field ${errs.choir ? 'has-error' : ''}`} data-invalid={errs.choir ? 'true' : undefined}>
+                    <span>Choir</span>
+                    <Combo ariaLabel="Choir" placeholder="Choose your choir" value={f.choir_id ?? null} onChange={(id) => set('choir_id', id)}
+                      options={choirs.map((c) => ({ id: c.id, label: c.name }))} />
+                    <FieldError message={errs.choir} />
+                  </div>
                 )}
 
                 <div className={`field ${errs.voice ? 'has-error' : ''}`} data-invalid={errs.voice ? 'true' : undefined}>

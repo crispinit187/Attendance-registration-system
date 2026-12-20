@@ -5,7 +5,7 @@ import { errMsg } from '../../lib/format';
 import type { Lookup } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Loading, useToast } from '../../components/ui';
 
-type Table = 'areas' | 'titles' | 'voice_parts';
+type Table = 'areas' | 'titles' | 'voice_parts' | 'choirs';
 
 export function Setup() {
   return (
@@ -16,6 +16,7 @@ export function Setup() {
         <Section title="Areas" table="areas" qk="areas" load={api.areas} />
         <Section title="Titles" table="titles" qk="titles" load={api.titles} specify />
         <Section title="Voice parts" table="voice_parts" qk="voices" load={api.voiceParts} />
+        <Section title="Choirs" table="choirs" qk="choirs" load={api.choirs} />
       </div>
     </div>
   );

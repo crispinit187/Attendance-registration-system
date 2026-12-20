@@ -9,7 +9,7 @@ import { bookBlob, summarySheet, type Sheet } from './book';
 
 /** Parents come before the tables that point at them, which is also the order to restore in. */
 export const BACKUP_TABLES = [
-  'areas', 'titles', 'voice_parts', 'voice_aliases',
+  'areas', 'titles', 'voice_parts', 'voice_aliases', 'choirs',
   'district_groups', 'district_variants', 'congregation_groups', 'congregation_variants', 'title_groups', 'title_variants',
   'people', 'people_not_duplicates', 'accounts', 'reviewer_grants',
   'events', 'lists', 'attendance', 'late_marks',
@@ -52,7 +52,7 @@ const named = (m: Map<string, Row>, id: unknown, field = 'name') => (id ? str(m.
 
 /** The readable workbook: names instead of ids. */
 function readableSheets(d: Record<string, Row[]>, made: Date, who: string): Sheet[] {
-  const areas = byId(d.areas), titles = byId(d.titles), voices = byId(d.voice_parts);
+  const areas = byId(d.areas), titles = byId(d.titles), voices = byId(d.voice_parts), choirs = byId(d.choirs);
   const dgroups = byId(d.district_groups), cgroups = byId(d.congregation_groups);
   const events = byId(d.events), lists = byId(d.lists), slists = byId(d.signup_lists), sdays = byId(d.signup_days);
   const people = (d.people ?? []).filter((p) => !p.merged_into);
@@ -67,11 +67,11 @@ function readableSheets(d: Record<string, Row[]>, made: Date, who: string): Shee
   ]);
 
   const peopleSheet: Sheet = {
-    name: 'People', head: ['Title', 'Name', 'Area', 'District', 'Congregation', 'Voice part', 'Phone', 'Archived', 'Added'],
-    widths: [14, 28, 18, 18, 18, 14, 16, 10, 18],
+    name: 'People', head: ['Title', 'Name', 'Area', 'District', 'Congregation', 'Choir', 'Voice part', 'Phone', 'Archived', 'Added'],
+    widths: [14, 28, 18, 18, 18, 18, 14, 16, 10, 18],
     rows: [...people].sort((a, b) => str(a.full_name).localeCompare(str(b.full_name))).map((p) => [
       p.title_id ? (str(p.title_specify) || named(titles, p.title_id)) : '', str(p.full_name), named(areas, p.area_id),
-      named(dgroups, p.district_group_id), named(cgroups, p.congregation_group_id), named(voices, p.voice_part_id),
+      named(dgroups, p.district_group_id), named(cgroups, p.congregation_group_id), named(choirs, p.choir_id), named(voices, p.voice_part_id),
       str(p.contact), p.archived ? 'Yes' : '', when(p.created_at)]),
   };
 
@@ -83,11 +83,11 @@ function readableSheets(d: Record<string, Row[]>, made: Date, who: string): Shee
     daysByEntry.set(k, [...(daysByEntry.get(k) ?? []), day]);
   }
   const signupSheet: Sheet = {
-    name: 'Sign-ups', head: ['List', 'Name', 'Title', 'Area', 'District', 'Voice part', 'Phone', 'Status', 'Source', 'Removed', 'Signed up', 'Days marked'],
-    widths: [24, 28, 14, 18, 18, 14, 16, 12, 10, 10, 18, 30],
+    name: 'Sign-ups', head: ['List', 'Name', 'Title', 'Area', 'District', 'Choir', 'Voice part', 'Phone', 'Status', 'Source', 'Removed', 'Signed up', 'Days marked'],
+    widths: [24, 28, 14, 18, 18, 18, 14, 16, 12, 10, 10, 18, 30],
     rows: [...(d.signup_entries ?? [])].sort((a, b) => str(a.list_id).localeCompare(str(b.list_id)) || str(a.full_name).localeCompare(str(b.full_name))).map((e) => [
       named(slists, e.list_id, 'title'), str(e.full_name), e.title_id ? (str(e.title_specify) || named(titles, e.title_id)) : '', named(areas, e.area_id),
-      named(dgroups, e.district_group_id), named(voices, e.voice_part_id), str(e.contact), str(e.match_status), str(e.source), e.removed ? 'Yes' : '',
+      named(dgroups, e.district_group_id), named(choirs, e.choir_id), named(voices, e.voice_part_id), str(e.contact), str(e.match_status), str(e.source), e.removed ? 'Yes' : '',
       when(e.created_at), (daysByEntry.get(str(e.id)) ?? []).sort().join(', ')]),
   };
 

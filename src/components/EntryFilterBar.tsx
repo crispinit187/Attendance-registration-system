@@ -11,7 +11,7 @@ export function FilterSelect({ all, value, onChange, options }: { all: string; v
   );
 }
 
-const LABEL: Record<FilterKey, string> = { title: 'All titles', area: 'All areas', voice: 'All voice parts', district: 'All districts' };
+const LABEL: Record<FilterKey, string> = { title: 'All titles', area: 'All areas', voice: 'All voice parts', district: 'All districts', choir: 'All choirs' };
 
 /** Search box (every field) plus Title, Area, Voice part and District filters, with a count and a way to clear them. */
 export function EntryFilterBar({ f, setF, opts, shown, total, withContact }: {
@@ -23,7 +23,7 @@ export function EntryFilterBar({ f, setF, opts, shown, total, withContact }: {
       <div className="row efb">
         <input className="input grow" style={{ minWidth: 160 }} value={f.q} onChange={(e) => set('q')(e.target.value)}
           placeholder={withContact ? 'Search name, title, area, district, voice, phone…' : 'Search name, title, area, district, voice…'} />
-        {(['title', 'area', 'voice', 'district'] as FilterKey[]).map((k) => <FilterSelect key={k} all={LABEL[k]} value={f[k]} onChange={set(k)} options={opts[k]} />)}
+        {(['title', 'area', 'choir', 'voice', 'district'] as FilterKey[]).filter((k) => k !== 'choir' || opts.choir.length > 0).map((k) => <FilterSelect key={k} all={LABEL[k]} value={f[k]} onChange={set(k)} options={opts[k]} />)}
       </div>
       {filtActive(f) && (
         <div className="row between small muted">

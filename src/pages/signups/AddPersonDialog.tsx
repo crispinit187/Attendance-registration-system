@@ -111,7 +111,7 @@ export function AddPersonDialog({ list, days, isManager, onClose, onChanged }: {
                 </button>
               </div>
             )}
-            <PersonForm key={formKey} staff submitLabel="Add to People and to this list" onSubmit={(v) => create(v, false)} />
+            <PersonForm key={formKey} staff choirIds={list.choir_ids} submitLabel="Add to People and to this list" onSubmit={(v) => create(v, false)} />
           </div>
         ))}
       </div>

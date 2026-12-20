@@ -45,13 +45,14 @@ export const api = {
   areas: () => must<Lookup[]>(supabase.from('areas').select('*').order('sort').order('name')),
   titles: () => must<Lookup[]>(supabase.from('titles').select('*').order('sort').order('name')),
   voiceParts: () => must<Lookup[]>(supabase.from('voice_parts').select('*').order('sort').order('name')),
-  saveLookup: async (table: 'areas' | 'titles' | 'voice_parts', row: Partial<Lookup> & { name: string }) => {
+  choirs: () => must<Lookup[]>(supabase.from('choirs').select('*').order('sort').order('name')),
+  saveLookup: async (table: 'areas' | 'titles' | 'voice_parts' | 'choirs', row: Partial<Lookup> & { name: string }) => {
     const { id, ...rest } = row;
     const q = id ? supabase.from(table).update(rest).eq('id', id) : supabase.from(table).insert(rest);
     const { error } = await q;
     if (error) throw new Error(error.message.includes('duplicate') ? 'That name already exists.' : error.message);
   },
-  deleteLookup: async (table: 'areas' | 'titles' | 'voice_parts', id: string) => {
+  deleteLookup: async (table: 'areas' | 'titles' | 'voice_parts' | 'choirs', id: string) => {
     const { error } = await supabase.from(table).delete().eq('id', id);
     if (error) throw new Error(/foreign key|violates/i.test(error.message) ? 'It is in use, so it cannot be deleted. Switch it to inactive instead.' : error.message);
   },
@@ -267,7 +268,8 @@ export const api = {
   signupPaste: (list: string, rows: PasteRowIn[], commit: boolean) =>
     rpc<PasteResult>('signup_paste', { p_list: list, p_rows: rows, p_commit: commit }),
   signupUpdate: (id: string, p: ProfileInput, force: boolean) =>
-    rpc<{ status: 'saved' | 'similar' | 'already'; matches?: SignupMatch[]; person_updated?: boolean }>('signup_edit_entry', { p_id: id, ...profileArgs(p), p_force: force }),
+    rpc<{ status: 'saved' | 'similar' | 'already'; matches?: SignupMatch[]; person_updated?: boolean }>('signup_edit_entry', { p_id: id, ...profileArgs(p), p_force: force, ...(p.choir_id !== undefined ? { p_choir: p.choir_id, p_choir_set: true } : {}) }),
+  signupSetChoirs: (id: string, choirs: string[]) => rpc('signup_set_choirs', { p_id: id, p_choirs: choirs }),
   signupRemove: (id: string, reason: string) => rpc('signup_remove_entry', { p_id: id, p_reason: reason }),
   signupDeleteEntry: (id: string) => rpc('signup_delete_entry', { p_id: id }),
   signupRestore: (id: string) => rpc('signup_restore_entry', { p_id: id }),
@@ -283,6 +285,7 @@ export const api = {
       p_title_id: p?.title_id ?? null, p_title_specify: p?.title_specify || null, p_full_name: p?.full_name ?? null,
       p_area_id: p?.area_id ?? null, p_voice_part_id: p?.voice_part_id ?? null, p_district: p?.district ?? null,
       p_contact: p?.contact || null, p_congregation: p?.congregation || null, p_force: force, p_day: day,
+      ...(p?.choir_id ? { p_choir: p.choir_id } : {}),
     }),
 
   // multi-day sign-ups

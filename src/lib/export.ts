@@ -97,13 +97,14 @@ export async function exportEventGrid(eventName: string, lists: ListRow[], rows:
 
 /** A sign-up list: one row per person. */
 export async function exportSignups(list: { title: string }, rows: SignupEntry[], o: { includeContact: boolean; includeSource: boolean; areas?: string[] }, format: 'xlsx' | 'pdf', analytics?: SignupAnalytics) {
-  const head = ['#', 'Name', 'Area', 'District', 'Voice part'];
+  const ch = rows.some((e) => e.choir);   // a Choir column only when someone has one
+  const head = ['#', 'Name', 'Area', 'District', ...(ch ? ['Choir'] : []), 'Voice part'];
   if (o.includeContact) head.push('Contact');
   head.push('Signed up');
   if (o.includeSource) head.push('How');
   const src = (e: SignupEntry) => (e.source === 'public' ? 'QR or link' : e.source === 'paste' ? 'Pasted list' : 'Added by staff');
   const body: Cell[][] = [...rows].sort((a, b) => a.full_name.localeCompare(b.full_name)).map((e, i) => {
-    const r: Cell[] = [i + 1, e.display_name, e.area ?? '', e.district ?? '', e.voice_part ?? ''];
+    const r: Cell[] = [i + 1, e.display_name, e.area ?? '', e.district ?? '', ...(ch ? [e.choir ?? ''] : []), e.voice_part ?? ''];
     if (o.includeContact) r.push(e.contact ?? '');
     r.push(fmtDateTime(e.created_at));
     if (o.includeSource) r.push(src(e));
@@ -125,6 +126,7 @@ export async function exportSignupGrid(
   o: { includeContact: boolean; includeWaiting: boolean; includeAbsent?: boolean; allDays?: boolean; areas?: string[] }, format: 'xlsx' | 'pdf', analytics?: SignupAnalytics,
 ) {
   const sorted = [...rows].sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const ch = rows.some((r) => r.choir);   // a Choir column only when someone has one
   const lbl = (r: SignupGridRow) => (r.status === 'pending' ? `${r.display_name} (waiting for review)` : r.display_name);
   const stamp = `exported ${fmtDateTime(new Date().toISOString())}`;
   let head: string[]; let all: Cell[][]; let sub: string; let name: string; let sheet = list.title;
@@ -133,8 +135,8 @@ export async function exportSignupGrid(
   if (days.length === 1) {
     const d = days[0]!;
     const list1 = sorted.filter((r) => r.marks[d.id] || o.includeAbsent);
-    head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), 'Time marked'];
-    body = all = list1.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+    head = ['#', 'Name', 'Area', 'District', ...(ch ? ['Choir'] : []), 'Voice part', ...(o.includeContact ? ['Contact'] : []), 'Time marked'];
+    body = all = list1.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', ...(ch ? [r.choir ?? ''] : []), r.voice_part ?? '',
       ...(o.includeContact ? [r.contact ?? ''] : []), r.marks[d.id] ? fmtTime(r.marks[d.id]) : '']);
     const present = list1.filter((r) => r.marks[d.id] && r.status !== 'pending').length;
     sub = `${fmtDay(d.day, true)} · ${present} present${o.includeAbsent ? ` · ${list1.length - list1.filter((r) => r.marks[d.id]).length} absent` : ''} · ${stamp}`;
@@ -146,15 +148,15 @@ export async function exportSignupGrid(
     const ids = new Set(days.map((d) => d.id));
     const mine = (r: SignupGridRow) => Object.keys(r.marks).filter((k) => ids.has(k)).length;
     const people = o.allDays ? sorted : sorted.filter((r) => mine(r) > 0);
-    head = ['#', 'Name', 'Area', 'District', 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
-    body = people.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', r.voice_part ?? '',
+    head = ['#', 'Name', 'Area', 'District', ...(ch ? ['Choir'] : []), 'Voice part', ...(o.includeContact ? ['Contact'] : []), ...days.map((d) => fmtDay(d.day)), 'Days'];
+    body = people.map((r, i) => [i + 1, lbl(r), r.area ?? '', r.district ?? '', ...(ch ? [r.choir ?? ''] : []), r.voice_part ?? '',
       ...(o.includeContact ? [r.contact ?? ''] : []),
       ...days.map((d) => (r.marks[d.id] ? fmtTime(r.marks[d.id]) : '')), r.status === 'pending' ? '' : mine(r)]);
     const counted = people.filter((r) => r.status !== 'pending');
-    const totals: Cell[] = ['', 'Total present', '', '', '', ...(o.includeContact ? [''] : []),
+    const totals: Cell[] = ['', 'Total present', '', '', '', ...(ch ? [''] : []), ...(o.includeContact ? [''] : []),
       ...days.map((d) => counted.filter((r) => r.marks[d.id]).length), ''];
     all = [...body, totals]; foot = totals;
-    const base = 5 + (o.includeContact ? 1 : 0); ticks = days.map((_, i) => base + i); right = [head.length - 1];
+    const base = 5 + (ch ? 1 : 0) + (o.includeContact ? 1 : 0); ticks = days.map((_, i) => base + i); right = [head.length - 1];
     figs = [fig(counted.length, 'People'), fig(days.length, 'Days')];
     sub = `${days.length} days · ${counted.length} people · ${stamp}`;
     name = safeName(`${list.title} - ${o.allDays ? 'days' : days.map((d) => d.day).join(' ')}`);

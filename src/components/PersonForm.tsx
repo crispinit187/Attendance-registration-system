@@ -15,15 +15,17 @@ export const emptyProfile: ProfileInput = {
 
 const LABEL: Record<string, string> = { title: 'Title', specify: 'Title details', name: 'Full name', area: 'Area', voice: 'Voice part', district: 'District', contact: 'Contact' };
 
-export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extra, nameOnly, compact, relaxed, voiceIds, areaIds, staff }: {
+export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extra, nameOnly, compact, relaxed, voiceIds, areaIds, staff, choirIds }: {
   initial?: ProfileInput; submitLabel: string; nameOnly?: boolean; compact?: boolean;
   /** Staff adding or editing someone: the title is optional and a congregation can be entered. Members signing up still choose a title. */
   staff?: boolean;
   /** Only the name is required (used when staff edit a sign-up entry). */
   relaxed?: boolean; voiceIds?: string[]; areaIds?: string[];
+  /** A sign-up list that asks for a choir: these are the choirs it offers. Staff may leave the choir empty. */
+  choirIds?: string[];
   onSubmit: (v: ProfileInput) => Promise<void>; extra?: ReactNode;
 }) {
-  const { areas, titles, voices, ready } = useLookups();
+  const { areas, titles, voices, choirs, ready } = useLookups();
   const [v, setV] = useState<ProfileInput>(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -69,6 +71,21 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
     finally { setBusy(false); }
   };
 
+  const showChoir = Boolean(choirIds?.length) && !nameOnly;
+  const voiceField = (
+    <Field label="Voice part" error={errs.voice}>
+      <Combo ariaLabel="Voice part" placeholder="Type or choose a voice" value={v.voice_part_id} onChange={(id) => set('voice_part_id', id)}
+        options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
+    </Field>
+  );
+  const choirField = (
+    <Field label="Choir (optional)">
+      <Combo ariaLabel="Choir" placeholder="Type or choose a choir" value={v.choir_id ?? null} onChange={(id) => setV((p) => ({ ...p, choir_id: id }))}
+        options={choirs.filter((c) => (c.active && choirIds?.includes(c.id)) || c.id === v.choir_id).map((c) => ({ id: c.id, label: c.name }))} />
+    </Field>
+  );
+  const voiceAndChoir = showChoir ? <div className="stack" style={{ gap: 14 }}>{choirField}{voiceField}</div> : voiceField;
+
   return (
     <form ref={formRef} className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
       {!nameOnly && (
@@ -104,10 +121,7 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
                       options={areas.filter((a) => (a.active && (!areaIds?.length || areaIds.includes(a.id))) || a.id === v.area_id).map((a) => ({ id: a.id, label: a.name }))} />
                   ) : <AreaLocked name={chosen?.area ?? null} />}
                 </Field></div>
-                <div className="grow"><Field label="Voice part" error={errs.voice}>
-              <Combo ariaLabel="Voice part" placeholder="Type or choose a voice" value={v.voice_part_id} onChange={(id) => set('voice_part_id', id)}
-                options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
-            </Field></div>
+                <div className="grow">{voiceAndChoir}</div>
               </div>
             </>
           ) : (
@@ -117,10 +131,7 @@ export function PersonForm({ initial = emptyProfile, submitLabel, onSubmit, extr
               <Combo ariaLabel="Area" placeholder="Type or choose an area" value={v.area_id} onChange={(id) => set('area_id', id)}
                 options={areas.filter((a) => (a.active && (!areaIds?.length || areaIds.includes(a.id))) || a.id === v.area_id).map((a) => ({ id: a.id, label: a.name }))} />
             </Field></div>
-            <div className="grow"><Field label="Voice part" error={errs.voice}>
-              <Combo ariaLabel="Voice part" placeholder="Type or choose a voice" value={v.voice_part_id} onChange={(id) => set('voice_part_id', id)}
-                options={voices.filter((a) => (a.active && (!voiceIds?.length || voiceIds.includes(a.id))) || a.id === v.voice_part_id).map((a) => ({ id: a.id, label: a.name }))} />
-            </Field></div>
+            <div className="grow">{voiceAndChoir}</div>
           </div>
               <Field label="District" error={errs.district}>
                 <DistrictInput value={v.district} onChange={(d) => set('district', d)} compact={compact} />

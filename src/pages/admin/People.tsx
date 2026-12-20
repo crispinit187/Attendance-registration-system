@@ -16,7 +16,7 @@ import { NOT_SET } from '../../lib/entryFilter';
 export function People() {
   const qc = useQueryClient();
   const toast = useToast();
-  const { areas, voices, titles } = useLookups();
+  const { areas, voices, titles, choirs } = useLookups();
   const people = useQuery({ queryKey: ['people'], queryFn: api.allPeople, refetchInterval: 30_000 });
   const groups = useQuery({ queryKey: ['district-groups'], queryFn: async () => (await supabase.from('district_groups').select('id,name')).data as { id: string; name: string }[] ?? [] });
   const cgroups = useQuery({ queryKey: ['congregation-groups'], queryFn: async () => (await supabase.from('congregation_groups').select('id,name')).data as { id: string; name: string }[] ?? [] });
@@ -38,6 +38,7 @@ export function People() {
   const gname = useMemo(() => new Map((groups.data ?? []).map((g) => [g.id, g.name])), [groups.data]);
   const cname = useMemo(() => new Map((cgroups.data ?? []).map((g) => [g.id, g.name])), [cgroups.data]);
   const aname = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
+  const chname = useMemo(() => new Map(choirs.map((a) => [a.id, a.name])), [choirs]);
   const vname = useMemo(() => new Map(voices.map((a) => [a.id, a.name])), [voices]);
   const tname = useMemo(() => new Map(titles.map((a) => [a.id, a.name])), [titles]);
   const statuses = useQuery({ queryKey: ['account-statuses'], queryFn: api.accountStatuses, refetchInterval: 10_000 });
@@ -98,7 +99,7 @@ export function People() {
       </div>
       <div className="table-wrap" style={{ maxHeight: '70dvh', overflowY: 'auto' }}>
         <table className="tbl">
-          <thead><tr><th>Name</th><th>Area</th><th>District</th><th>Congregation</th><th>Voice</th><th>Contact</th><th>Account</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Area</th><th>District</th><th>Congregation</th>{choirs.length > 0 && <th>Choir</th>}<th>Voice</th><th>Contact</th><th>Account</th><th></th></tr></thead>
           <tbody>
             {shown.map((p) => (
               <tr key={p.id}>
@@ -106,6 +107,7 @@ export function People() {
                 <td>{p.area_id ? aname.get(p.area_id) : ''}</td>
                 <td>{p.district_group_id ? gname.get(p.district_group_id) : ''}</td>
                 <td>{p.congregation_group_id ? cname.get(p.congregation_group_id) : ''}</td>
+                {choirs.length > 0 && <td>{p.choir_id ? chname.get(p.choir_id) : ''}</td>}
                 <td>{p.voice_part_id ? vname.get(p.voice_part_id) : ''}</td>
                 <td>{p.contact}</td>
                 <td>{hasAcc.has(p.id)

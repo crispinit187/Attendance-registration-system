@@ -667,26 +667,24 @@ select, .input { max-width: 100%; }
 .area-locked svg { flex: none; }
 .note-info { padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font-size: 13px; line-height: 1.45; }
 
-/* Wide sign-up tables on phones: the name stays in place (with the district under it) and the rest scrolls beside it */
-.sm-only { display: none; }
-.swipe-hint { display: none; }
-.mdgrid td.namecell, .mdgrid th.namecell, .entgrid td.namecell, .entgrid th.namecell { white-space: normal; min-width: 130px; max-width: 240px; }
-.mdgrid th:first-child { z-index: 3; }
-.mdgrid thead th { z-index: 2; }
-.entgrid th.namecell, .entgrid td.namecell { position: sticky; left: 0; z-index: 1; background: var(--surface); }
-.entgrid th.namecell { z-index: 3; background: var(--surface2); }
-.mdgrid td.namecell .nm, .entgrid td.namecell .nm { font-weight: 600; overflow-wrap: anywhere; }
+/* Wide sign-up tables on phones (nothing here changes the desktop layout): the name stays in place with the district under it, and the rest scrolls beside it */
+.sm-only, .sm-cell, .sm-inline, .swipe-hint { display: none; }
 .sub { font-size: .78rem; color: var(--muted); font-weight: 400; }
 @media (max-width: 700px) {
   .sm-only { display: block; }
+  .sm-cell { display: table-cell; }
+  .sm-inline { display: inline; }
   .swipe-hint { display: block; }
   .hide-sm { display: none; }
-  .mdgrid td.namecell, .mdgrid th.namecell, .entgrid td.namecell, .entgrid th.namecell { min-width: 104px; max-width: 36vw; padding-left: 10px; padding-right: 8px; }
-  .mdgrid td.namecell, .entgrid td.namecell, .mdgrid th.namecell, .entgrid th.namecell { box-shadow: 1px 0 0 var(--border), 8px 0 10px -8px rgba(0, 0, 0, .28); }
+  .mdgrid td.namecell, .mdgrid th.namecell, .entgrid td.namecell, .entgrid th.namecell { white-space: normal; min-width: 104px; max-width: 36vw; padding-left: 10px; padding-right: 8px; box-shadow: 1px 0 0 var(--border), 8px 0 10px -8px rgba(0, 0, 0, .28); }
+  .mdgrid th:first-child { z-index: 3; background: var(--surface2); }
+  .mdgrid thead th { z-index: 2; }
+  .entgrid th.namecell, .entgrid td.namecell { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  .entgrid th.namecell { z-index: 3; background: var(--surface2); }
+  .mdgrid td.namecell .nm, .entgrid td.namecell .nm { display: block; font-weight: 600; overflow-wrap: anywhere; }
   .mdgrid .daycol { min-width: 66px; }
   .efb select.input { flex: 1 1 calc(50% - 8px); min-width: 0; }
   .efb input.input { flex: 1 1 100%; }
   .dtl { overflow-x: auto; }
   .dtl .tbl td, .dtl .tbl th { padding-left: 8px; padding-right: 8px; }
 }
-.mdgrid th:first-child { background: var(--surface2); }

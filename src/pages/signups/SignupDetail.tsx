@@ -139,6 +139,7 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
   };
   const opts = useMemo(() => entryOptions(rows, tnames), [rows, tnames]);
   const shown = rows.filter((r) => entryPasses(r, f, tnames, isAdmin));
+  const hasChoir = rows.some((r) => r.choir);
   const live = shown.filter((r) => !r.removed);
 
   const startAccount = async (e: SignupEntry) => {
@@ -163,17 +164,17 @@ function EntriesTab({ list, isAdmin, reallyAdmin }: { list: SignupDetailInfo; is
         ) : (
           <div className="table-wrap" style={{ maxHeight: '60dvh', overflowY: 'auto' }}>
             <table className="tbl entgrid">
-              <thead><tr><th className="hide-sm">#</th><th className="namecell">Name</th><th>Area</th><th className="hide-sm">District</th><th>Voice</th>{isAdmin && <th>Contact</th>}<th>Signed up</th><th></th></tr></thead>
+              <thead><tr><th className="hide-sm">#</th><th className="namecell">Name</th><th>Area</th><th className="hide-sm">District</th>{hasChoir && <th>Choir</th>}<th>Voice</th>{isAdmin && <th>Contact</th>}<th>Signed up</th><th></th></tr></thead>
               <tbody>
                 {shown.map((r, i) => (
                   <tr key={r.id} className={r.removed ? 'removed' : ''}>
                     <td className="hide-sm">{i + 1}</td>
-                    <td className="namecell"><div className="nm">{r.display_name}</div>{r.district && <div className="sub sm-only">{r.district}</div>}{' '}
+                    <td className="namecell"><span className="nm">{r.display_name}</span>{r.district && <div className="sub sm-only">{r.district}</div>}{' '}
                       {r.forced && <Badge kind="warn">possible duplicate</Badge>}{' '}
                       {isAdmin && r.person_id && <Badge kind="accent">linked{r.person_name ? `: ${r.person_name}` : ''}</Badge>}
                       {r.removed && r.removed_reason && <div className="muted small" style={{ textDecoration: 'none' }}>Removed: {r.removed_reason}</div>}
                     </td>
-                    <td>{r.area}</td><td className="hide-sm">{r.district}</td><td>{r.voice_part}</td>
+                    <td>{r.area}</td><td className="hide-sm">{r.district}</td>{hasChoir && <td>{r.choir}</td>}<td>{r.voice_part}</td>
                     {isAdmin && <td>{r.contact}</td>}
                     <td>{fmtDateTime(r.created_at)}<div className="muted small">{srcLabel(r)}</div></td>
                     <td style={{ textDecoration: 'none' }}>

@@ -274,3 +274,11 @@ Sign-up forms (public and staff) choose the **District** from a searchable list 
 ## Reviewers and sign-up lists
 
 A reviewer can be given a sign-up list (on the Accounts page, or from the list's Team panel) and can then **view** it: entries, Details, Analytics and exports. They cannot add, edit, merge, remove, open or close anything, and contact numbers are hidden from them. A reviewer only sees the sign-up lists given to them; the "All events and lists" setting does not apply to sign-ups. This is enforced in the database (`41_reviewer_signups_readonly.sql`), not only by hiding buttons.
+
+## Choirs (run `42_choirs.sql` after 41)
+
+Choir is a configurable dropdown placed just before Voice part. The names (Children's Choir, Young People's Choir, Mixed Choir, Senior Choir) are managed in Setup.
+- Each sign-up list chooses which choirs it offers, in the list settings, in the same way as Apostle areas. A list with none ticked does not ask for a choir. New lists start with all ticked; existing lists start with none.
+- On the public form the choir is required whenever the list offers choirs. A returning member who matches an existing person updates their choir, and the person's profile follows. For staff adding or editing a person it is optional.
+- Details has a Choir filter, a Choir column and a "By choir" table (people, not days). Exports and the full backup include it. People shows it read-only.
+- Run order: 41, then 42. Do not re-run older SQL files afterwards.

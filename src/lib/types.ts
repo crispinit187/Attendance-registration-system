@@ -10,6 +10,7 @@ export interface AccountStatus { id: string; verified_at: string | null; last_si
 export type AccountState = 'pending' | 'setup' | 'active' | 'disabled';
 export interface Lookup { id: string; name: string; sort: number; active: boolean; needs_specify?: boolean }
 export interface Person {
+  choir_id?: string | null;
   id: string; title_id: string | null; title_specify: string | null; full_name: string;
   area_id: string | null; district_group_id: string | null; congregation_group_id: string | null; voice_part_id: string | null;
   contact: string | null; archived: boolean; created_at: string; merged_into: string | null; from_signup?: boolean;
@@ -62,6 +63,8 @@ export interface HistoryRow { id: string; list_id: string; list_title: string; e
 export interface ProfileInput {
   title_id: string | null; title_specify: string; full_name: string; area_id: string | null;
   voice_part_id: string | null; district: string; contact: string; congregation?: string;
+  /** Only used where a sign-up list asks for a choir. */
+  choir_id?: string | null;
 }
 
 // ---- Sign-up lists ----
@@ -73,6 +76,8 @@ export interface SignupDetailInfo {
   voice_part_ids: string[]; allowed_area_ids: string[]; location_check: boolean;
   venue_lat: number | null; venue_lng: number | null; radius_m: number; opened_at: string | null; entries: number;
   rotating_qr: boolean; rotation_seconds: number;
+  /** The choirs this list asks for. Empty: the list does not ask for a choir. */
+  choir_ids?: string[];
   /** Set to "Track across several days": people are matched across dates (see the sign-up grid). */
   multi_day: boolean;
 }
@@ -80,7 +85,7 @@ export interface SignupQrPayload { code: string; seconds_left: number; rotation_
 export interface SignupEntry {
   id: string; display_name: string; title_id: string | null; title_specify: string | null; full_name: string;
   area_id: string | null; area: string | null; district: string | null;
-  voice_part_id: string | null; voice_part: string | null; contact: string | null;
+  voice_part_id: string | null; voice_part: string | null; contact: string | null; choir_id?: string | null; choir?: string | null;
   source: 'public' | 'staff' | 'paste'; added_by_name: string | null; forced: boolean; created_at: string;
   removed: boolean; removed_reason: string | null; person_id: string | null; person_name: string | null; can_edit: boolean;
 }
@@ -191,7 +196,7 @@ export type SignupAddResult =
 export interface SignupDay { id: string; day: string; is_open: boolean; present: number; pending: number }
 export interface SignupGridRow {
   id: string; display_name: string; full_name: string; area: string | null; district: string | null; voice_part: string | null;
-  contact: string | null; person_id: string | null; status: 'new' | 'matched' | 'pending' | 'separate';
+  contact: string | null; choir_id?: string | null; choir?: string | null; person_id: string | null; status: 'new' | 'matched' | 'pending' | 'separate';
   source: 'public' | 'staff' | 'paste'; created_at: string;
   title_id: string | null; title_specify: string | null; area_id: string | null; voice_part_id: string | null;
   /** day id -> the time they were marked */

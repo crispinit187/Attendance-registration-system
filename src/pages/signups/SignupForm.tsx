@@ -3,14 +3,17 @@ import { api } from '../../lib/api';
 import { useLookups } from '../../lib/auth';
 import { errMsg } from '../../lib/format';
 import type { SignupDetailInfo } from '../../lib/types';
-import { Alert, Field, Icon, Modal } from '../../components/ui';
+import { Alert, Field, Icon, Modal, useToast } from '../../components/ui';
 
 /** Create or edit a sign-up list. The only things set here: the title, which voice parts are offered, and optional limits. */
 export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo | null; onClose: () => void; onSaved: (id: string) => void }) {
-  const { areas, voices } = useLookups();
+  const { areas, voices, choirs } = useLookups();
+  const toast = useToast();
   const [title, setTitle] = useState(list?.title ?? '');
   const [vs, setVs] = useState<string[]>(list?.voice_part_ids ?? []);
   const [allowed, setAllowed] = useState<string[]>(list?.allowed_area_ids ?? []);
+  // A new list asks for a choir by default (every active choir is offered); an existing list asks only once choirs are ticked here
+  const [cs, setCs] = useState<string[]>(list ? (list.choir_ids ?? []) : choirs.filter((c) => c.active).map((c) => c.id));
   const [loc, setLoc] = useState(list?.location_check ?? false);
   const [lat, setLat] = useState(list?.venue_lat?.toString() ?? '');
   const [lng, setLng] = useState(list?.venue_lng?.toString() ?? '');
@@ -44,6 +47,11 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
     setBusy(true);
     try {
       const id = await api.signupSave({ id: list?.id ?? null, title: title.trim(), voices: vs, areas: allowed, location: loc, lat: loc ? la : null, lng: loc ? ln : null, radius: r, rotating, rotation: rotating ? rot : 30, multiDay: multi, firstDay: multi && ask ? askDate : null });
+      const before = list?.choir_ids ?? [];
+      if (choirs.length > 0 && (cs.length !== before.length || cs.some((c) => !before.includes(c)))) {
+        try { await api.signupSetChoirs(id, cs); }
+        catch (y) { toast(`Saved, but the choirs were not: ${errMsg(y)} If this is new, run the SQL file 42_choirs.sql in Supabase first.`); }
+      }
       onSaved(id);
     } catch (x) {
       const m = /FIRST_DAY_NEEDED:(\d{4}-\d{2}-\d{2})/.exec(errMsg(x));
@@ -56,6 +64,13 @@ export function SignupForm({ list, onClose, onSaved }: { list: SignupDetailInfo 
     <Modal title={list ? 'Sign-up settings' : 'New sign-up list'} onClose={onClose}>
       <form className="stack" onSubmit={submit} noValidate>
         <Field label="Title" hint="Shown at the top of the public sign-up page, for example “Choir rehearsal, 18 October”."><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} autoFocus /></Field>
+        {choirs.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <b className="small">Choirs people can choose</b>
+            {choirs.filter((c) => c.active || cs.includes(c.id)).map((c) => <label className="check" key={c.id}><input type="checkbox" checked={cs.includes(c.id)} onChange={() => setCs(flip(cs, c.id))} />{c.name}</label>)}
+            <span className="hint">Tick the choirs to offer. People must then choose their choir when they sign up. Leave all unticked to not ask for a choir.</span>
+          </div>
+        )}
         <div className="stack" style={{ gap: 6 }}>
           <b className="small">Voice parts people can choose</b>
           <label className="check"><input type="checkbox" checked={vs.length === 0} onChange={() => setVs([])} />All voice parts</label>

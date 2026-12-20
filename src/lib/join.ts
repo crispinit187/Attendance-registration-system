@@ -11,7 +11,7 @@ const joinClient = createClient(supabaseUrl, supabaseKey, {
 
 export interface JoinForm {
   title_id: string | null; title_specify: string; full_name: string; area_id: string | null;
-  voice_part_id: string | null; district: string; contact: string;
+  voice_part_id: string | null; district: string; contact: string; choir_id?: string | null;
 }
 export interface Position { lat: number; lng: number; accuracy: number }
 
@@ -34,6 +34,7 @@ export const joinApi = {
       p_code: code, p_title_id: f.title_id, p_title_specify: f.title_specify || null, p_full_name: f.full_name,
       p_area_id: f.area_id, p_voice_part_id: f.voice_part_id, p_district: f.district, p_contact: f.contact || null,
       p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null, p_accuracy: pos?.accuracy ?? null, p_force: force,
+      ...(f.choir_id ? { p_choir: f.choir_id } : {}),
     });
     if (error) throw new Error(error.message);
     return data as JoinResult;
@@ -49,6 +50,12 @@ export const joinApi = {
     const { data, error } = await joinClient.rpc('signup_district_options', { p_code: code });
     if (error) throw error;
     return (data ?? []) as { id: string; name: string; area_id: string; area: string }[];
+  },
+  /** The choirs this list asks for (none: the list does not ask, or the feature is not installed yet). */
+  choirOptions: async (code: string): Promise<{ id: string; name: string }[]> => {
+    const { data, error } = await joinClient.rpc('signup_choir_options', { p_code: code });
+    if (error) return [];
+    return (data ?? []) as { id: string; name: string }[];
   },
   hasSession: async () => Boolean((await joinClient.auth.getSession()).data.session),
 };
