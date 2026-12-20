@@ -282,3 +282,7 @@ Choir is a configurable dropdown placed just before Voice part. The names (Child
 - On the public form the choir is required whenever the list offers choirs. A returning member who matches an existing person updates their choir, and the person's profile follows. For staff adding or editing a person it is optional.
 - Details has a Choir filter, a Choir column and a "By choir" table (people, not days). Exports and the full backup include it. People shows it read-only.
 - Run order: 41, then 42. Do not re-run older SQL files afterwards.
+
+## Choir when merging (run `44_choir_in_merge.sql` after 43)
+
+Merging two sign-ups in Review now keeps the choir: the newer answer is used unless the earlier one is picked, and the person's profile follows. Review cards show each side's choir. Merging two people in People keeps a choir if either has one.

@@ -316,6 +316,7 @@ const FIELDS: PickField[] = [
   { key: 'contact', label: 'Phone', get: (c) => c.contact, custom: 'contact' },
   { key: 'district', label: 'District', get: (c) => c.district, custom: 'district' },
   { key: 'area', label: 'Area', get: (c) => c.area },
+  { key: 'choir', label: 'Choir', get: (c) => c.choir ?? null },
   { key: 'voice', label: 'Voice part', get: (c) => c.voice_part },
 ];
 type Choice = 'existing' | 'pending' | 'custom';
@@ -359,7 +360,8 @@ function ReviewCardView({ item, listId }: { item: ReviewItem; listId: string }) 
     } catch (e) { toast(errMsg(e)); setBusy(''); }
   };
 
-  const same = FIELDS.filter((f) => !differs(f));
+  // a choir row is only worth showing when someone has one
+  const same = FIELDS.filter((f) => !differs(f) && (f.key !== 'choir' || f.get(entry) || (existing && f.get(existing))));
   const diff = FIELDS.filter(differs);
   return (
     <div className="card stack" style={{ gap: 14 }}>
