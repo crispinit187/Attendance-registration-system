@@ -20,7 +20,7 @@ export function EntryFilterBar({ f, setF, opts, shown, total, withContact }: {
   const set = (k: keyof Filt) => (v: string) => setF({ ...f, [k]: v });
   return (
     <div className="stack" style={{ gap: 6, marginBottom: 10 }}>
-      <div className="row">
+      <div className="row efb">
         <input className="input grow" style={{ minWidth: 160 }} value={f.q} onChange={(e) => set('q')(e.target.value)}
           placeholder={withContact ? 'Search name, title, area, district, voice, phone…' : 'Search name, title, area, district, voice…'} />
         {(['title', 'area', 'voice', 'district'] as FilterKey[]).map((k) => <FilterSelect key={k} all={LABEL[k]} value={f[k]} onChange={set(k)} options={opts[k]} />)}

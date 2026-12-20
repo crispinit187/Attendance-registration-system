@@ -13,6 +13,7 @@ import { areaIds, areaPass } from '../../lib/areaFilter';
 import { titleOf, valueOf, type EntryLike, type FilterKey } from '../../lib/entryFilter';
 import { matchesAll } from '../../lib/search';
 import { dayStarted } from '../../lib/signupDays';
+import { shortName } from '../../lib/shortName';
 import { useSignupGrid } from './MultiDayTab';
 
 type Row = EntryLike & { id: string; full_name: string; marks?: Record<string, string> };
@@ -118,8 +119,8 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
           {!regular.length ? <p className="muted small" style={{ margin: 0 }}>No data yet.</p> : (
             <div className="dtl">
               <table className="tbl">
-                <thead><tr><th>#</th><th>Name</th><th>District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
-                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell">{r.full_name}</td><td>{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {started.length}</td></tr>)}</tbody>
+                <thead><tr><th>#</th><th>Name</th><th className="hide-sm">District</th><th style={{ textAlign: 'right' }}>Days came</th></tr></thead>
+                <tbody>{regular.map(({ r, n }, i) => <tr key={r.id}><td>{i + 1}</td><td className="wrapcell"><div className="nm">{shortName(r, titles)}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td className="hide-sm">{r.district ?? ''}</td><td style={{ textAlign: 'right' }}>{n} of {started.length}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -134,14 +135,14 @@ export function DetailsTab({ list, days: dayOptions }: { list: SignupDetailInfo;
           </div>
           {!shown.length ? <p className="muted small" style={{ margin: 0 }}>No one matches.</p> : (
             <div className="table-wrap" style={{ maxHeight: '60dvh', overflowY: 'auto' }}>
-              <table className="tbl">
-                <thead><tr><th>#</th><th>Name</th><th>Title</th><th>Area</th><th>District</th><th>Voice</th>{phones && <th>Phone</th>}{multi && <><th>Days came</th><th>Which days</th></>}</tr></thead>
+              <table className="tbl entgrid">
+                <thead><tr><th className="hide-sm">#</th><th className="namecell">Name</th><th>Title</th><th>Area</th><th>District</th><th>Voice</th>{phones && <th>Phone</th>}{multi && <><th>Days came</th><th>Which days</th></>}</tr></thead>
                 <tbody>
                   {shown.map((r, i) => {
                     const c = came(r);
                     return (
                       <tr key={r.id}>
-                        <td>{i + 1}</td><td>{r.full_name}</td><td>{titleOf(r, tnames)}</td><td>{r.area ?? ''}</td><td>{r.district ?? ''}</td><td>{r.voice_part ?? ''}</td>
+                        <td className="hide-sm">{i + 1}</td><td className="namecell"><div className="nm">{r.full_name}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td><td>{titleOf(r, tnames)}</td><td>{r.area ?? ''}</td><td className="hide-sm">{r.district ?? ''}</td><td>{r.voice_part ?? ''}</td>
                         {phones && <td>{r.contact ?? ''}</td>}
                         {multi && <><td>{c.length} of {started.length}</td><td>{c.map((d) => fmtDay(d.day)).join(', ')}</td></>}
                       </tr>

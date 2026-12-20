@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { errMsg, fmtDay, fmtTime } from '../../lib/format';
 import { dayStarted } from '../../lib/signupDays';
+import { shortName } from '../../lib/shortName';
 import type { PickKey, ReviewCard, ReviewItem, ReviewPick, SignupDay, SignupDetailInfo, SignupGrid, SignupGridRow } from '../../lib/types';
 import { Alert, Badge, ConfirmDialog, Icon, Loading, useToast } from '../../components/ui';
 import { formatContactInput, contactOk } from '../../lib/format';
@@ -150,9 +151,9 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
             <table className="tbl mdgrid">
               <thead>
                 <tr>
-                  <th>Name</th><th>Area</th><th>District</th><th>Voice</th>{canManage && <th>Contact</th>}
+                  <th className="namecell">Name</th>
                   {g.days.map((d) => <th className="daycol" key={d.id}>{fmtDay(d.day)}{d.is_open && <div className="muted small">open</div>}</th>)}
-                  <th className="daycol">Days</th>{canFix && <th />}
+                  <th className="daycol">Days</th><th>Area</th><th className="hide-sm">District</th><th>Voice</th>{canManage && <th>Contact</th>}{canFix && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -160,8 +161,7 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
                   const wait = r.status === 'pending';
                   return (
                     <tr key={r.id}>
-                      <td>{r.display_name} {wait && <Badge kind="warn">waiting for review</Badge>}</td>
-                      <td>{r.area}</td><td>{r.district}</td><td>{r.voice_part}</td>{canManage && <td>{r.contact}</td>}
+                      <td className="namecell"><div className="nm">{shortName(r, titles)} {wait && <Badge kind="warn">waiting for review</Badge>}</div>{r.district && <div className="sub sm-only">{r.district}</div>}</td>
                       {g.days.map((d) => {
                         const at = r.marks[d.id];
                         return (
@@ -175,6 +175,7 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
                         );
                       })}
                       <td className="daycol"><b>{wait ? '–' : Object.keys(r.marks).length}</b></td>
+                      <td>{r.area}</td><td className="hide-sm">{r.district}</td><td>{r.voice_part}</td>{canManage && <td>{r.contact}</td>}
                       {canFix && <td><div className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
                         <button className="btn small" onClick={() => setEditing(r)}>Edit</button>
                         {canRemove && <button className="btn small danger" onClick={() => setDropping(r)}>Remove</button>}
@@ -186,6 +187,7 @@ export function MultiDayTab({ list, canManage, canFix, readOnly = false }: { lis
             </table>
           </div>
         )}
+        <p className="muted small swipe-hint" style={{ margin: '10px 0 0' }}>Swipe sideways to see more days and details. The name stays in place.</p>
         <p className="muted small" style={{ margin: '10px 0 0' }}>Tap an empty box to mark someone present. Waiting-for-review sign-ups do not count until a manager confirms them in Review.</p>
       </div>
 
