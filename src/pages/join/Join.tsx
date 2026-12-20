@@ -45,8 +45,9 @@ export function Join() {
   const [f, setF] = useState<JoinForm>(empty);
   // The district list (each district comes with its area). If it cannot be loaded, the form falls back to typing as before.
   const dl = useDistricts(['join-districts', code], () => joinApi.districtOptions(ticket.current ?? code), Boolean(info.data?.open));
-  const choirQ = useQuery({ queryKey: ['join-choirs', code], queryFn: () => joinApi.choirOptions(ticket.current ?? code), enabled: Boolean(info.data?.open), staleTime: 5 * 60_000 });
+  const choirQ = useQuery({ queryKey: ['join-choirs', code], queryFn: () => joinApi.choirOptions(ticket.current ?? code), retry: 1, enabled: Boolean(info.data?.open), staleTime: 5 * 60_000 });
   const choirs = choirQ.data ?? [];
+  const choirFailed = choirQ.isError;
   // When the list offers just one choir, it is chosen for them
   useEffect(() => { if (choirs.length === 1 && !f.choir_id) setF((x) => (x.choir_id ? x : { ...x, choir_id: choirs[0]!.id })); }, [choirs, f.choir_id]);
   const chosen = dl.options.find((o) => o.name === f.district && o.area_id === f.area_id) ?? null;
@@ -195,6 +196,7 @@ export function Join() {
                 </div>
                 )}
 
+                {choirFailed && <p className="note-info">The choir list could not be loaded. Please refresh the page, or tell the organiser if it keeps happening.</p>}
                 {choirs.length > 0 && (
                   <div className={`field ${errs.choir ? 'has-error' : ''}`} data-invalid={errs.choir ? 'true' : undefined}>
                     <span>Choir</span>

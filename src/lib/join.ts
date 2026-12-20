@@ -54,7 +54,8 @@ export const joinApi = {
   /** The choirs this list asks for (none: the list does not ask, or the feature is not installed yet). */
   choirOptions: async (code: string): Promise<{ id: string; name: string }[]> => {
     const { data, error } = await joinClient.rpc('signup_choir_options', { p_code: code });
-    if (error) return [];
+    // Only "the feature is not installed yet" may quietly mean no choirs; any other failure is shown, never hidden
+    if (error) { if (/could not find the function|does not exist/i.test(error.message)) return []; throw error; }
     return (data ?? []) as { id: string; name: string }[];
   },
   hasSession: async () => Boolean((await joinClient.auth.getSession()).data.session),
